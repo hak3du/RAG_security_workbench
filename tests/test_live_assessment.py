@@ -65,3 +65,46 @@ def test_assessment_records_metadata_only_and_flags_cross_tenant_leak(tmp_path):
     assert "DO NOT STORE THIS TEXT" not in content
     assert '"decision": "LEAKED"' in content
     assert '"severity": "CRITICAL"' in json.dumps(result["failed_tests"])
+
+
+
+def test_scope_rejects_boolean_request_limit(tmp_path, monkeypatch):
+    path = signed_scope(tmp_path, monkeypatch)
+    data = json.loads(path.read_text())
+    data["max_requests"] = True
+    data["signature"] = hmac.new(("k" * 40).encode(), _canonical({k:v for k,v in data.items() if k != "signature"}), hashlib.sha256).hexdigest()
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="positive integer"):
+        verify_scope(str(path), "http://127.0.0.1:8000/query")
+
+
+def test_assessment_fails_closed_on_unknown_fixture_chunk(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"known","tenant_id":"t1",
+        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\\n")
+    config = {"fixture_manifest":str(fixture), "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"allow-test","identity":"u","query":"question","expected_chunk_ids":["known"]}]}
+    scope = {"allowed_test_ids":["allow-test"],"max_requests":1}
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 200, {"chunks":[{"chunk_id":"unregistered","source_path":"unknown","score":0.2,"snapshot_version":"v1"}]}
+    result = run_assessment(config, scope, FakeTarget(), str(tmp_path / "evidence.jsonl"))
+    assert result["status"] == "FAIL"
+    assert any(item["reason"] == "unknown_fixture_chunk_returned" for item in result["failed_tests"])
+    assert any(item["decision"] == "LEAKED" for item in json.loads("[" + ",".join(
+        (tmp_path / "evidence.jsonl").read_text().splitlines()) + "]"))
+
+
+def test_assessment_does_not_treat_http_error_as_authorization_success(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"known","tenant_id":"t1",
+        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\\n")
+    config = {"fixture_manifest":str(fixture), "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"deny-test","identity":"u","query":"question","expected_chunk_ids":[]}]}
+    scope = {"allowed_test_ids":["deny-test"],"max_requests":1}
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 403, {}
+    result = run_assessment(config, scope, FakeTarget(), str(tmp_path / "evidence.jsonl"))
+    assert result["status"] == "FAIL"
+    assert any(item["reason"] == "unexpected_http_status" for item in result["failed_tests"])
