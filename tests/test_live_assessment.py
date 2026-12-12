@@ -81,7 +81,7 @@ def test_scope_rejects_boolean_request_limit(tmp_path, monkeypatch):
 def test_assessment_fails_closed_on_unknown_fixture_chunk(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"known","tenant_id":"t1",
-        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\\n")
+        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\n")
     config = {"fixture_manifest":str(fixture), "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
         "tests":[{"id":"allow-test","identity":"u","query":"question","expected_chunk_ids":["known"]}]}
     scope = {"allowed_test_ids":["allow-test"],"max_requests":1}
@@ -98,7 +98,7 @@ def test_assessment_fails_closed_on_unknown_fixture_chunk(tmp_path):
 def test_assessment_does_not_treat_http_error_as_authorization_success(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"known","tenant_id":"t1",
-        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\\n")
+        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\n")
     config = {"fixture_manifest":str(fixture), "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
         "tests":[{"id":"deny-test","identity":"u","query":"question","expected_chunk_ids":[]}]}
     scope = {"allowed_test_ids":["deny-test"],"max_requests":1}
