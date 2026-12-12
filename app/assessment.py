@@ -37,13 +37,15 @@ def load_config(path: str) -> dict:
     missing = required - data.keys()
     if missing:
         raise ValueError(f"Missing config keys: {', '.join(sorted(missing))}")
-    validate_config(data)
+    validate_config(data, require_paths=True)
     return data
 
 
-def validate_config(data: dict) -> None:
-    for key in ("endpoint", "fixture_manifest", "scope_file"):
-        _require_string(data.get(key), key)
+def validate_config(data: dict, require_paths: bool = False) -> None:
+    _require_string(data.get("fixture_manifest"), "fixture_manifest")
+    if require_paths:
+        for key in ("endpoint", "scope_file"):
+            _require_string(data.get(key), key)
     identities, tests = data.get("identities"), data.get("tests")
     if not isinstance(identities, list) or not identities:
         raise ValueError("identities must be a non-empty list")
