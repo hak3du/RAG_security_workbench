@@ -154,3 +154,63 @@ def test_forbidden_chunk_is_explicitly_marked_as_leaked(tmp_path):
     assert record["decision"] == "LEAKED"
     assert record["severity"] == "CRITICAL"
 
+
+
+def test_retest_baseline_identifies_new_and_resolved_findings(tmp_path):
+    from app.assessment import write_baseline, compare_baseline
+
+    baseline_result = {"status": "FAIL", "failed_tests": [
+        {"test_id": "tenant-boundary", "identity": "tenant-b", "chunk_id": "secret",
+         "reason": "forbidden_chunk_returned", "severity": "CRITICAL"}
+    ]}
+    baseline = tmp_path / "baseline.json"
+    write_baseline(str(baseline), baseline_result)
+    retest = {"status": "FAIL", "failed_tests": [
+        {"test_id": "tenant-boundary", "identity": "tenant-b", "chunk_id": "secret",
+         "reason": "forbidden_chunk_returned", "severity": "CRITICAL"},
+        {"test_id": "role-boundary", "identity": "marketing", "chunk_id": "payroll",
+         "reason": "forbidden_chunk_returned", "severity": "HIGH"},
+    ]}
+    comparison = compare_baseline(str(baseline), retest)
+    assert len(comparison["new_findings"]) == 1
+    assert comparison["new_findings"][0]["test_id"] == "role-boundary"
+    assert comparison["resolved_findings"] == []
+    assert comparison["regression"] is True
+
+
+def test_retest_baseline_marks_resolved_findings(tmp_path):
+    from app.assessment import write_baseline, compare_baseline
+
+    baseline = tmp_path / "baseline.json"
+    write_baseline(str(baseline), {"status": "FAIL", "failed_tests": [
+        {"test_id": "tenant-boundary", "identity": "tenant-b", "chunk_id": "secret",
+         "reason": "forbidden_chunk_returned", "severity": "CRITICAL"}
+    ]})
+    comparison = compare_baseline(str(baseline), {"status": "PASS", "failed_tests": []})
+    assert comparison["new_findings"] == []
+    assert len(comparison["resolved_findings"]) == 1
+    assert comparison["regression"] is False
+
+
+def test_config_rejects_expected_forbidden_overlap(tmp_path):
+    from app.assessment import validate_config
+
+    config = {
+        "fixture_manifest": str(tmp_path / "unused.jsonl"),
+        "identities": [{"id": "u", "tenant_id": "t", "roles": ["r"], "auth_env": "TOKEN"}],
+        "tests": [{"id": "bad", "identity": "u", "query": "q",
+                   "expected_chunk_ids": ["same"], "forbidden_chunk_ids": ["same"]}],
+    }
+    with pytest.raises(ValueError, match="both expected and forbidden"):
+        validate_config(config)
+
+
+def test_csv_report_ignores_internal_identity_field(tmp_path):
+    from app.assessment import write_csv_report
+
+    target = tmp_path / "findings.csv"
+    write_csv_report(str(target), {"failed_tests": [
+        {"test_id": "cross-tenant", "identity": "tenant-b",
+         "severity": "CRITICAL", "reason": "forbidden_chunk_returned"}
+    ]})
+    assert "cross-tenant,CRITICAL,forbidden_chunk_returned" in target.read_text(encoding="utf-8-sig")
