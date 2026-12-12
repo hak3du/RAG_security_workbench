@@ -107,7 +107,10 @@ python -m pip install -e ".[test]"
 
 Configure `assessment-config.yaml` with the approved endpoint, identity roster, test cases, and fixture path. Set a separate target bearer token for every test identity, plus the scope key, in the environment:
 ```powershell
-$env:RAGSEC_FINANCE_TOKEN = "customer-issued-finance-test-token"\n$env:RAGSEC_MARKETING_TOKEN = "customer-issued-marketing-test-token"\n$env:RAGSEC_TENANT_B_OPS_TOKEN = "customer-issued-tenant-b-ops-test-token"\n$env:RAGSEC_EXTERNAL_GUEST_TOKEN = "customer-issued-guest-test-token"
+$env:RAGSEC_FINANCE_TOKEN = "customer-issued-finance-test-token"
+$env:RAGSEC_MARKETING_TOKEN = "customer-issued-marketing-test-token"
+$env:RAGSEC_TENANT_B_OPS_TOKEN = "customer-issued-tenant-b-ops-test-token"
+$env:RAGSEC_EXTERNAL_GUEST_TOKEN = "customer-issued-guest-test-token"
 $env:RAGSEC_SCOPE_HMAC_KEY = "customer-controlled-secret-at-least-32-characters"
 ```
 
