@@ -223,10 +223,13 @@ def write_json_report(path: str, result: dict, comparison: dict | None = None) -
 
 
 def write_markdown_report(path: str, result: dict, comparison: dict | None = None) -> None:
+    summary = summarize_result(result)
     lines = ["# RAG Security Assessment Report", "",
              f"- **Status:** {result['status']}",
              f"- **Tests executed:** {result['tests_run']}",
              f"- **Evidence records:** {result['evidence_records']}",
+             f"- **Tests passed/failed:** {summary['tests_passed']}/{summary['tests_failed']}",
+             f"- **Findings by severity:** {summary['findings_by_severity']}",
              f"- **Generated:** {datetime.now(timezone.utc).isoformat()}",
              "", "## Findings", ""]
     if result["failed_tests"]:
