@@ -34,7 +34,7 @@ Each JSONL row records test ID, identity, query, chunk ID, source path, decision
 ## Current v0.1 boundaries
 
 - Generic JSON HTTP contract; no vendor-specific connectors yet.
-- Bearer-token authentication from an environment variable.
+- Separate bearer-token environment variables per test identity. The target must bind each token to the authenticated principal and must not trust the identity claims echoed in the JSON body.
 - Synthetic corpus manifest validation; no automated fixture upload.
 - Deterministic expected/forbidden chunk checks; no embedding/model quality scoring.
 - No runtime firewall, policy mutation, or automatic remediation.
