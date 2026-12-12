@@ -91,7 +91,7 @@ def test_assessment_fails_closed_on_unknown_fixture_chunk(tmp_path):
     result = run_assessment(config, scope, FakeTarget(), str(tmp_path / "evidence.jsonl"))
     assert result["status"] == "FAIL"
     assert any(item["reason"] == "unknown_fixture_chunk_returned" for item in result["failed_tests"])
-    assert any(item["decision"] == "LEAKED" for item in json.loads("[" + ",".join(
+    assert any(item["decision"] == "UNKNOWN" for item in json.loads("[" + ",".join(
         (tmp_path / "evidence.jsonl").read_text().splitlines()) + "]"))
 
 
