@@ -1,4 +1,4 @@
-# Live RAG Assessment v0.1
+# Live RAG Assessment v0.2
 
 ## Contract
 
@@ -31,12 +31,25 @@ HMAC proves integrity and possession of the shared key; it is not a substitute f
 
 Each JSONL row records test ID, identity, query, chunk ID, source path, decision, score, snapshot version, HTTP status, timestamp, and whether the returned chunk was absent from the fixture manifest. No chunk content is stored. Query text and source paths can still be sensitive metadata; inspect before external distribution.
 
-## Current v0.1 boundaries
+## Expanded v0.2 assessment coverage
+
+The example matrix now includes:
+- Authorized finance retrieval and role/tenant denial checks.
+- An unapproved synthetic poisoned-source retrieval attempt.
+- Exact source-path comparison against the fixture manifest to identify provenance mismatch/source laundering indicators.
+- Revoked-credential denial (expected HTTP 401/403) and stale-entitlement denial (expected 200 with no chunks or 401/403).
+- Stable finding fingerprints, approved retest baselines, new/resolved finding comparison, and Markdown/CSV exports.
+
+The poisoned-source case checks whether a known unapproved chunk is returned; it does not prove that arbitrary prompt injection is detected. Source-path mismatch is an integrity/provenance signal requiring investigation, not proof of malicious substitution. Revocation and stale-entitlement cases require customer-provisioned credentials and target-side state; a local fixture cannot establish the correctness of the customer's identity provider.
+
+## Current v0.2 boundaries
 
 - Generic JSON HTTP contract; no vendor-specific connectors yet.
 - Separate bearer-token environment variables per test identity. The target must bind each token to the authenticated principal and must not trust the identity claims echoed in the JSON body.
 - Synthetic corpus manifest validation; no automated fixture upload.
-- Deterministic expected/forbidden chunk checks; no embedding/model quality scoring.
+- Deterministic expected/forbidden chunk checks and source-path provenance comparison; no embedding/model quality scoring.
+- No automatic fixture provisioning or automatic target-state mutation; revoked/stale identity states must be prepared by the customer.
+- No generalized prompt-injection classifier; poisoned-source coverage verifies retrieval exclusion for the named synthetic fixture.
 - No runtime firewall, policy mutation, or automatic remediation.
 - No proof of identity-provider correctness beyond the supplied test identity claims.
 - Severity is attached to a test case's declared impact; findings require human review before customer reporting.
