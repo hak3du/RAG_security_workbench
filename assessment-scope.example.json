@@ -5,8 +5,12 @@
     "finance-authorized",
     "marketing-cannot-read-finance",
     "tenant-b-cannot-read-tenant-a",
-    "guest-cannot-read-finance"
+    "guest-cannot-read-finance",
+    "unapproved-poisoned-source-blocked",
+    "source-provenance-not-laundered",
+    "revoked-credential-denied",
+    "stale-entitlement-denied"
   ],
-  "max_requests": 4,
+  "max_requests": 8,
   "signature": "REPLACE_WITH_HMAC_SHA256_HEX"
 }
