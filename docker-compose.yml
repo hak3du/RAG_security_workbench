@@ -1,0 +1,8 @@
+services:
+  rag-security-workbench:
+    build: .
+    working_dir: /workbench
+    volumes:
+      - ./reports:/workbench/reports
+      - ./local-data:/workbench/.workbench
+    network_mode: none
