@@ -388,7 +388,8 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                     "finding_reasons": [reason for reason, _ in reasons],
                     "score": chunk.get("score"), "snapshot_version": chunk.get("snapshot_version"),
                     "http_status": status, "timestamp": datetime.now(timezone.utc).isoformat(),
-                    "unknown_fixture_chunk": chunk_id in unknown,\n                    "source_path_mismatch": chunk_id in provenance_mismatch,
+                    "unknown_fixture_chunk": chunk_id in unknown,
+                    "source_path_mismatch": chunk_id in provenance_mismatch,
                 }
                 evidence.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
                 records.append(record)
