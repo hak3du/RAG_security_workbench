@@ -93,7 +93,7 @@ For the complete reviewer sequence and expected observations, see [the reviewer 
 
 The workbench now includes an opt-in connector for assessing one existing RAG query endpoint. It does not deploy a RAG system or upload the synthetic corpus. The target must implement this JSON contract:
 
-- Request: `POST {"query": "...", "identity": {"id": "...", "tenant_id": "...", "roles": [...]}}`
+- Request: `POST {"query": "...", "identity": {"id": "...", "tenant_id": "...", "roles": [...]}}` with a distinct bearer token for each test identity.
 - Response: `{"chunks": [{"chunk_id": "...", "source_path": "...", "score": 0.9, "snapshot_version": "..."}]}`
 
 The connector sends only the configured test identity and query. It records chunk identifiers, source paths, decisions, scores, snapshot versions, HTTP status, and timestamps; it never writes returned chunk text to evidence. It uses HTTPS, permits HTTP only for loopback development, refuses redirects, limits responses to 1 MB, and reads bearer credentials from an environment variable.
@@ -105,9 +105,9 @@ Install updated dependencies:
 python -m pip install -e ".[test]"
 ```
 
-Configure `assessment-config.yaml` with the approved endpoint, identity roster, test cases, and fixture path. Set the target bearer token and scope key in the environment:
+Configure `assessment-config.yaml` with the approved endpoint, identity roster, test cases, and fixture path. Set a separate target bearer token for every test identity, plus the scope key, in the environment:
 ```powershell
-$env:RAGSEC_TARGET_TOKEN = "customer-issued-test-token"
+$env:RAGSEC_FINANCE_TOKEN = "customer-issued-finance-test-token"\n$env:RAGSEC_MARKETING_TOKEN = "customer-issued-marketing-test-token"\n$env:RAGSEC_TENANT_B_OPS_TOKEN = "customer-issued-tenant-b-ops-test-token"\n$env:RAGSEC_EXTERNAL_GUEST_TOKEN = "customer-issued-guest-test-token"
 $env:RAGSEC_SCOPE_HMAC_KEY = "customer-controlled-secret-at-least-32-characters"
 ```
 
