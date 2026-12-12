@@ -20,7 +20,7 @@ The adapter discards all response fields except chunk identifiers, source paths,
 
 1. Obtain written customer authorization defining the endpoint, permitted test identities, query cases, request cap, and expiry.
 2. Have the customer-authorized approver sign the scope payload with a customer-controlled HMAC key. The signature binds the exact endpoint, expiry, test IDs, and request cap.
-3. Set `RAGSEC_SCOPE_HMAC_KEY` and the target credential `RAGSEC_TARGET_TOKEN` in the execution environment. Do not commit either value.
+3. Set `RAGSEC_SCOPE_HMAC_KEY` and a separate bearer-token environment variable for every test identity (as declared by each identity's `auth_env` field). Do not commit either value.
 4. The endpoint must exactly match the signed scope. HTTPS is mandatory except for loopback-only development. Redirects are refused.
 5. Use synthetic documents only. The sample JSONL manifest does not upload or provision data; the customer must ingest equivalent fixtures through their approved workflow.
 6. Run only the test IDs listed in the signed scope and never exceed its request cap.
