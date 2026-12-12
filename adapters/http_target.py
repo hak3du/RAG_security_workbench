@@ -63,6 +63,8 @@ class HttpRagTarget:
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            if status >= 400:
+                return status, {}
             raise TargetError("Target returned a non-JSON response") from exc
         if not isinstance(data, dict):
             raise TargetError("Target response must be a JSON object")
