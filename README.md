@@ -89,7 +89,7 @@ python -m pytest
 
 For the complete reviewer sequence and expected observations, see [the reviewer guide](docs/REVIEWER_GUIDE.md) and [the demo walkthrough](docs/DEMO_WALKTHROUGH.md).
 
-## Live assessment v0.1 (scoped HTTP connector)
+## Live assessment v0.2 (scoped HTTP connector)
 
 The workbench now includes an opt-in connector for assessing one existing RAG query endpoint. It does not deploy a RAG system or upload the synthetic corpus. The target must implement this JSON contract:
 
@@ -165,6 +165,7 @@ A non-zero exit code indicates a failed assessment gate. The JSONL evidence is m
 - `docs/THREAT_MODEL.md` — assets, trust boundaries, threats, and production gaps.
 - `docs/SECURITY_OPERATIONS.md` — vulnerability management, incident response, secure SDLC, metrics, and tool-selection playbook.
 - `docs/DETECTION_ENGINEERING.md` — RAG security detection rules, telemetry requirements, correlation, and triage.
+- `docs/ROLE_EVIDENCE_MATRIX.md` — maps senior security engineering responsibilities to verifiable artifacts and remaining validation.
 - `docs/FINDINGS.md` — observed test evidence and business-risk translation.
 - `docs/REVIEWER_GUIDE.md` — setup, assessment workflow, and data format.
 - `docs/DEMO_WALKTHROUGH.md` — concise presentation script.
