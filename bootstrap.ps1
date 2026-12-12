@@ -1,7 +1,14 @@
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path '.venv')) { py -3 -m venv .venv }
-& .\.venv\Scripts\python.exe -m pip install --upgrade pip
-& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-& .\.venv\Scripts\python.exe -m pytest
-if ($LASTEXITCODE -ne 0) { throw 'Verification failed; workbench not started.' }
-& .\.venv\Scripts\python.exe -m app.cli demo
+$Python = '.\.venv\Scripts\python.exe'
+& $Python -m pip install --upgrade pip
+& $Python -m pip install -r requirements-dev.txt
+& $Python -m compileall -q app adapters tests
+if ($LASTEXITCODE -ne 0) { throw 'Python compilation failed.' }
+& $Python -m pytest
+if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed; workbench not started.' }
+& $Python -m bandit -q -r app adapters
+if ($LASTEXITCODE -ne 0) { throw 'Bandit security scan failed; workbench not started.' }
+& $Python -m pip_audit -r requirements-dev.txt
+if ($LASTEXITCODE -ne 0) { throw 'Dependency audit failed; workbench not started.' }
+& $Python -m app.cli demo
