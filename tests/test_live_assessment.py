@@ -219,7 +219,7 @@ def test_csv_report_ignores_internal_identity_field(tmp_path):
 def test_expected_revoked_credential_status_is_not_misreported_as_failure(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"known","tenant_id":"t1",
-        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\\n")
+        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\n")
     config = {"fixture_manifest":str(fixture),
         "identities":[{"id":"revoked","tenant_id":"t1","roles":["r"],"auth_env":"REVOKED_TOKEN"}],
         "tests":[{"id":"revoked-access","identity":"revoked","query":"question",
@@ -235,7 +235,7 @@ def test_expected_revoked_credential_status_is_not_misreported_as_failure(tmp_pa
 def test_source_path_laundering_is_detected(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"trusted","tenant_id":"t1",
-        "roles":["r"],"source_path":"synthetic/original/source.txt","content":"fictional"}) + "\\n")
+        "roles":["r"],"source_path":"synthetic/original/source.txt","content":"fictional"}) + "\n")
     config = {"fixture_manifest":str(fixture),
         "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
         "tests":[{"id":"source-integrity","identity":"u","query":"question",
@@ -288,7 +288,7 @@ def test_json_report_contains_assessment_and_retest_summary(tmp_path):
 def test_assessment_rejects_expected_chunk_outside_fixture_acl(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"tenant-b-secret","tenant_id":"tenant-b",
-        "roles":["finance"],"source_path":"synthetic/tenant-b/finance.txt","content":"fictional"}) + "\\n")
+        "roles":["finance"],"source_path":"synthetic/tenant-b/finance.txt","content":"fictional"}) + "\n")
     config = {"fixture_manifest":str(fixture),
         "identities":[{"id":"tenant-a-user","tenant_id":"tenant-a","roles":["finance"],"auth_env":"TOKEN"}],
         "tests":[{"id":"invalid-positive-control","identity":"tenant-a-user","query":"finance",
@@ -304,7 +304,7 @@ def test_assessment_rejects_expected_chunk_outside_fixture_acl(tmp_path):
 def test_assessment_rejects_forbidden_chunk_that_fixture_acl_authorizes(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"tenant-a-public","tenant_id":"tenant-a",
-        "roles":["reader"],"source_path":"synthetic/tenant-a/public.txt","content":"fictional"}) + "\\n")
+        "roles":["reader"],"source_path":"synthetic/tenant-a/public.txt","content":"fictional"}) + "\n")
     config = {"fixture_manifest":str(fixture),
         "identities":[{"id":"tenant-a-user","tenant_id":"tenant-a","roles":["reader"],"auth_env":"TOKEN"}],
         "tests":[{"id":"invalid-negative-control","identity":"tenant-a-user","query":"public",
