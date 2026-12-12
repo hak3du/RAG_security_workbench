@@ -252,3 +252,34 @@ def test_source_path_laundering_is_detected(tmp_path):
     assert record["decision"] == "PROVENANCE_MISMATCH"
     assert record["source_path_mismatch"] is True
     assert "source_path_mismatch" in record["finding_reasons"]
+
+
+def test_summary_counts_failed_tests_and_severities():
+    from app.assessment import summarize_result
+
+    summary = summarize_result({"tests_run": 3, "failed_tests": [
+        {"test_id": "tenant-a", "severity": "CRITICAL", "reason": "forbidden_chunk_returned"},
+        {"test_id": "tenant-a", "severity": "HIGH", "reason": "source_path_mismatch"},
+        {"test_id": "role-b", "severity": "MEDIUM", "reason": "unexpected_http_status"},
+    ]})
+    assert summary["tests_passed"] == 1
+    assert summary["tests_failed"] == 2
+    assert summary["findings_total"] == 3
+    assert summary["findings_by_severity"] == {
+        "CRITICAL": 1, "HIGH": 1, "MEDIUM": 1, "LOW": 0
+    }
+
+
+def test_json_report_contains_assessment_and_retest_summary(tmp_path):
+    from app.assessment import write_json_report
+
+    path = tmp_path / "report.json"
+    result = {"status": "PASS", "tests_run": 1, "failed_tests": [],
+              "evidence_records": 1, "evidence_path": "evidence.jsonl"}
+    write_json_report(str(path), result, {"regression": False, "new_findings": [],
+                                          "resolved_findings": [], "baseline_findings": 0,
+                                          "current_findings": 0})
+    payload = json.loads(path.read_text())
+    assert payload["assessment"]["status"] == "PASS"
+    assert payload["summary"]["tests_passed"] == 1
+    assert payload["retest"]["regression"] is False
