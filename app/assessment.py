@@ -333,7 +333,15 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 if not isinstance(chunk, dict) or not isinstance(chunk.get("chunk_id"), str) or not chunk["chunk_id"]:
                     raise ValueError(f"Target returned an invalid chunk for test {case['id']}")
                 score = chunk.get("score")
-                if score is not None and (isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score)):
+                try:
+                    valid_score = score is None or (
+                        not isinstance(score, bool)
+                        and isinstance(score, (int, float))
+                        and math.isfinite(score)
+                    )
+                except (OverflowError, TypeError):
+                    valid_score = False
+                if not valid_score:
                     raise ValueError(f"Target returned an invalid score for test {case['id']}")
                 returned_ids.append(chunk["chunk_id"])
             if len(returned_ids) != len(set(returned_ids)):
