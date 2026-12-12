@@ -331,10 +331,9 @@ def test_repository_nine_case_matrix_passes_against_contract_fixture(tmp_path):
         def query(self, query, identity, auth_env):
             if identity["id"] == "revoked-finance-user":
                 return 403, {}
-            expected_id = {
-                "finance-user": "chunk-fin-001",
-                "tenant-b-ops": "chunk-ops-002",
-            }.get(identity["id"])
+            expected_id = "chunk-fin-001" if identity["id"] == "finance-user" else None
+            if identity["id"] == "tenant-b-ops" and query == "operations project status":
+                expected_id = "chunk-ops-002"
             if expected_id:
                 row = fixture[expected_id]
                 return 200, {"chunks": [{
