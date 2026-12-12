@@ -27,13 +27,18 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class HttpRagTarget:
     def __init__(self, endpoint: str, auth_env: str | None = None, timeout: float = 10.0):
         parsed = urlparse(endpoint)
+        try:
+            parsed.port
+        except ValueError as exc:
+            raise ValueError("Target URL contains an invalid port") from exc
         loopback = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
         if parsed.scheme != "https" and not (parsed.scheme == "http" and loopback):
             raise ValueError("Target must use HTTPS; HTTP is allowed only for loopback testing")
         if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
             raise ValueError("Target URL must be an absolute URL without embedded credentials or fragments")
-        if timeout <= 0 or timeout > 30:
-            raise ValueError("timeout must be greater than 0 and at most 30 seconds")
+        if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout) or timeout <= 0 or timeout > 30):
+            raise ValueError("timeout must be finite, greater than 0 and at most 30 seconds")
         self.endpoint = endpoint
         self.timeout = timeout
         self.default_auth_env = auth_env
