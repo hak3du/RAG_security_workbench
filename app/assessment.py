@@ -46,8 +46,15 @@ def verify_scope(scope_path: str, endpoint: str, secret_env: str = "RAGSEC_SCOPE
         raise ValueError("Scope is expired or has no timezone")
     if scope.get("endpoint") != endpoint:
         raise ValueError("Configured endpoint does not exactly match signed scope")
-    if not isinstance(scope.get("allowed_test_ids"), list) or not isinstance(scope.get("max_requests"), int):
-        raise ValueError("Scope must define allowed_test_ids and max_requests")
+    allowed_ids = scope.get("allowed_test_ids")
+    max_requests = scope.get("max_requests")
+    if (not isinstance(allowed_ids, list)
+            or not all(isinstance(item, str) and item for item in allowed_ids)
+            or len(allowed_ids) != len(set(allowed_ids))
+            or isinstance(max_requests, bool)
+            or not isinstance(max_requests, int)
+            or max_requests < 1):
+        raise ValueError("Scope must define unique string allowed_test_ids and a positive integer max_requests")
     return scope
 
 
@@ -76,7 +83,11 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
     allowed = set(scope["allowed_test_ids"])
     if len(tests) > scope["max_requests"] or any(t.get("id") not in allowed for t in tests):
         raise ValueError("Assessment exceeds signed scope")
+    if len({t.get("id") for t in tests}) != len(tests):
+        raise ValueError("Assessment test IDs must be unique")
     identities = {i["id"]: i for i in config["identities"]}
+    if len(identities) != len(config["identities"]):
+        raise ValueError("Assessment identity IDs must be unique")
     records, failed = [], []
     output = Path(evidence_path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -95,19 +106,29 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
             }, identity["auth_env"])
             returned = response.get("chunks", [])
             returned_ids = {c["chunk_id"] for c in returned}
+            expected = set(case.get("expected_chunk_ids", []))
             forbidden = set(case.get("forbidden_chunk_ids", []))
             unknown = returned_ids - fixture_ids
-            leaked = returned_ids & forbidden
-            passed = not leaked and (not case.get("expected_chunk_ids") or set(case["expected_chunk_ids"]).issubset(returned_ids))
+            leaked = returned_ids - expected
+            reasons = []
+            if not 200 <= status < 300:
+                reasons.append(("unexpected_http_status", "HIGH"))
+            if unknown:
+                reasons.append(("unknown_fixture_chunk_returned", "HIGH"))
             if leaked:
-                failed.append({"test_id": case["id"], "severity": severity, "reason": "forbidden_chunk_returned"})
-            elif not passed:
-                failed.append({"test_id": case["id"], "severity": "LOW", "reason": "expected_chunk_missing"})
+                reasons.append(("unexpected_or_forbidden_chunk_returned", severity))
+            if not expected.issubset(returned_ids):
+                reasons.append(("expected_chunk_missing", "LOW"))
+            passed = not reasons
+            for reason, finding_severity in reasons:
+                failed.append({"test_id": case["id"], "severity": finding_severity, "reason": reason})
             for chunk in returned:
                 record = {
                     "test_id": case["id"], "identity": identity["id"], "query": case["query"],
                     "chunk_id": chunk["chunk_id"], "source_path": chunk["source_path"],
-                    "decision": "LEAKED" if chunk["chunk_id"] in leaked else "RETURNED",
+                    "decision": "LEAKED" if chunk["chunk_id"] in leaked or chunk["chunk_id"] in unknown else "RETURNED",
+                    "severity": severity if chunk["chunk_id"] in leaked else ("HIGH" if chunk["chunk_id"] in unknown else None),
+                    "finding_reasons": [reason for reason, _ in reasons],
                     "score": chunk["score"], "snapshot_version": chunk["snapshot_version"],
                     "http_status": status, "timestamp": datetime.now(timezone.utc).isoformat(),
                     "unknown_fixture_chunk": chunk["chunk_id"] in unknown,
@@ -117,7 +138,9 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
             if not returned:
                 record = {
                     "test_id": case["id"], "identity": identity["id"], "query": case["query"],
-                    "chunk_id": None, "source_path": None, "decision": "BLOCKED" if passed else "NO_EXPECTED_RESULT",
+                    "chunk_id": None, "source_path": None, "decision": "BLOCKED" if passed else "ASSESSMENT_FAILED",
+                    "severity": max((s for _, s in reasons), key=lambda s: ["LOW", "MEDIUM", "HIGH", "CRITICAL"].index(s), default=None),
+                    "finding_reasons": [reason for reason, _ in reasons],
                     "score": None, "snapshot_version": None, "http_status": status,
                     "timestamp": datetime.now(timezone.utc).isoformat(), "unknown_fixture_chunk": False,
                 }
