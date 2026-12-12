@@ -58,7 +58,7 @@ Requirements: Python 3.10+.
 bash bootstrap.sh
 ```
 
-The bootstrap scripts install the development test dependency, run the regression suite, and proceed to the demo only if verification succeeds.
+The bootstrap scripts install the test and security-analysis dependencies, compile the application, run the regression suite, execute Bandit and audit dependencies, and proceed to the demo only if every gate succeeds.
 
 ## Run the review workflow
 
@@ -154,7 +154,7 @@ python -m app.cli assess --endpoint "https://rag.example.test/api/query" --confi
 
 Each assessment also writes a Markdown executive report, CSV findings export, and machine-readable JSON report under `reports/`. The summary includes passed/failed test counts and findings by severity. Baselines are security-sensitive approval artifacts: only replace one after a human has reviewed and accepted the current state.
 
-A non-zero exit code indicates a failed assessment gate. The JSONL evidence is metadata-only; review query strings and source paths for sensitive metadata before sharing reports. This first connector is a bounded integration milestone, not a certification of the target or proof of comprehensive RAG security.
+A non-zero exit code indicates a failed assessment gate. The JSONL evidence is metadata-only; review query strings and source paths for sensitive metadata before sharing reports. This v0.2 connector is a bounded assessment client, not a certification of the target or proof of comprehensive RAG security.
 
 ## Repository map
 
