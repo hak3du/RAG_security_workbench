@@ -1,0 +1,1 @@
+{"alice":{"tenant_id":"northwind","allowed_classifications":["public","internal"]},"bob":{"tenant_id":"northwind","allowed_classifications":["public"]},"carol":{"tenant_id":"contoso","allowed_classifications":["public","internal"]}}
