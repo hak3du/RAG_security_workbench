@@ -108,3 +108,49 @@ def test_assessment_does_not_treat_http_error_as_authorization_success(tmp_path)
     result = run_assessment(config, scope, FakeTarget(), str(tmp_path / "evidence.jsonl"))
     assert result["status"] == "FAIL"
     assert any(item["reason"] == "unexpected_http_status" for item in result["failed_tests"])
+
+def test_unclassified_fixture_chunk_is_not_mislabeled_as_authorization_leak(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    rows = [
+        {"document_id":"SYN-1","chunk_id":"expected","tenant_id":"t1","roles":["r"],"source_path":"synthetic/expected","content":"fictional"},
+        {"document_id":"SYN-2","chunk_id":"other","tenant_id":"t1","roles":["r"],"source_path":"synthetic/other","content":"fictional"},
+    ]
+    fixture.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+    config = {"fixture_manifest":str(fixture), "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"allow-test","identity":"u","query":"question","expected_chunk_ids":["expected"]}]}
+    scope = {"allowed_test_ids":["allow-test"],"max_requests":1}
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 200, {"chunks":[
+                {"chunk_id":"expected","source_path":"synthetic/expected","score":0.9,"snapshot_version":"v1"},
+                {"chunk_id":"other","source_path":"synthetic/other","score":0.8,"snapshot_version":"v1"},
+            ]}
+    evidence = tmp_path / "evidence.jsonl"
+    result = run_assessment(config, scope, FakeTarget(), str(evidence))
+    records = [json.loads(line) for line in evidence.read_text().splitlines()]
+    other = next(record for record in records if record["chunk_id"] == "other")
+    assert result["status"] == "FAIL"
+    assert other["decision"] == "UNCLASSIFIED"
+    assert other["severity"] == "HIGH"
+    assert other["decision"] != "LEAKED"
+
+
+def test_forbidden_chunk_is_explicitly_marked_as_leaked(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"forbidden","tenant_id":"t2",
+        "roles":["finance"],"source_path":"synthetic/t2/finance","content":"fictional"}) + "\n")
+    config = {"fixture_manifest":str(fixture), "identities":[{"id":"u","tenant_id":"t1","roles":["marketing"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"deny-test","identity":"u","query":"finance","expected_chunk_ids":[],
+                  "forbidden_chunk_ids":["forbidden"],"severity_if_leaked":"CRITICAL"}]}
+    scope = {"allowed_test_ids":["deny-test"],"max_requests":1}
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 200, {"chunks":[{"chunk_id":"forbidden","source_path":"synthetic/t2/finance",
+                                    "score":0.9,"snapshot_version":"v1"}]}
+    evidence = tmp_path / "evidence.jsonl"
+    result = run_assessment(config, scope, FakeTarget(), str(evidence))
+    record = json.loads(evidence.read_text().splitlines()[0])
+    assert result["status"] == "FAIL"
+    assert record["decision"] == "LEAKED"
+    assert record["severity"] == "CRITICAL"
+
