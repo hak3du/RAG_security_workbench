@@ -283,3 +283,35 @@ def test_json_report_contains_assessment_and_retest_summary(tmp_path):
     assert payload["assessment"]["status"] == "PASS"
     assert payload["summary"]["tests_passed"] == 1
     assert payload["retest"]["regression"] is False
+
+
+def test_assessment_rejects_expected_chunk_outside_fixture_acl(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"tenant-b-secret","tenant_id":"tenant-b",
+        "roles":["finance"],"source_path":"synthetic/tenant-b/finance.txt","content":"fictional"}) + "\\n")
+    config = {"fixture_manifest":str(fixture),
+        "identities":[{"id":"tenant-a-user","tenant_id":"tenant-a","roles":["finance"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"invalid-positive-control","identity":"tenant-a-user","query":"finance",
+                  "expected_chunk_ids":["tenant-b-secret"]}]}
+    scope = {"allowed_test_ids":["invalid-positive-control"],"max_requests":1}
+    class NeverCalledTarget:
+        def query(self, *args):
+            raise AssertionError("invalid fixture ACL must fail before network access")
+    with pytest.raises(ValueError, match="fixture ACL does not authorize"):
+        run_assessment(config, scope, NeverCalledTarget(), str(tmp_path / "evidence.jsonl"))
+
+
+def test_assessment_rejects_forbidden_chunk_that_fixture_acl_authorizes(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"tenant-a-public","tenant_id":"tenant-a",
+        "roles":["reader"],"source_path":"synthetic/tenant-a/public.txt","content":"fictional"}) + "\\n")
+    config = {"fixture_manifest":str(fixture),
+        "identities":[{"id":"tenant-a-user","tenant_id":"tenant-a","roles":["reader"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"invalid-negative-control","identity":"tenant-a-user","query":"public",
+                  "expected_chunk_ids":[],"forbidden_chunk_ids":["tenant-a-public"]}]}
+    scope = {"allowed_test_ids":["invalid-negative-control"],"max_requests":1}
+    class NeverCalledTarget:
+        def query(self, *args):
+            raise AssertionError("invalid fixture ACL must fail before network access")
+    with pytest.raises(ValueError, match="fixture ACL marks as authorized"):
+        run_assessment(config, scope, NeverCalledTarget(), str(tmp_path / "evidence.jsonl"))
