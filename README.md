@@ -162,7 +162,8 @@ A non-zero exit code indicates a failed assessment gate. The JSONL evidence is m
 - `adapters/` — JSONL document importer and deterministic offline answer adapter.
 - `fixtures/` — fictional documents and simulated user identities.
 - `tests/` — executable security and regression checks.
-- `docs/THREAT_MODEL.md` — assets, trust boundaries, threats, and production gaps.\n- `docs/SECURITY_OPERATIONS.md` — vulnerability management, incident response, secure SDLC, metrics, and tool-selection playbook.
+- `docs/THREAT_MODEL.md` — assets, trust boundaries, threats, and production gaps.
+- `docs/SECURITY_OPERATIONS.md` — vulnerability management, incident response, secure SDLC, metrics, and tool-selection playbook.
 - `docs/DETECTION_ENGINEERING.md` — RAG security detection rules, telemetry requirements, correlation, and triage.
 - `docs/FINDINGS.md` — observed test evidence and business-risk translation.
 - `docs/REVIEWER_GUIDE.md` — setup, assessment workflow, and data format.
@@ -191,6 +192,10 @@ This implementation is intentionally bounded. It does **not** establish producti
 
 A production engagement should validate these controls against the target identity provider, retrieval stack, model integration, storage layer, and deployment architecture—not assume this local harness certifies them.
 
-## Security reporting\n\nSee [SECURITY.md](SECURITY.md) for responsible vulnerability disclosure and safe research boundaries.\n\n## Project purpose
+## Security reporting
+
+See [SECURITY.md](SECURITY.md) for responsible vulnerability disclosure and safe research boundaries.
+
+## Project purpose
 
 The workbench is designed to make RAG security review concrete and repeatable: define the trust boundary, exercise failure cases, capture provenance, and produce evidence that a reviewer can inspect. Its value is the testable security workflow and explicit scope, not a claim that a fictional demo is equivalent to a production penetration test.
