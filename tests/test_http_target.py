@@ -153,3 +153,26 @@ def test_http_target_end_to_end_against_loopback_rag_contract(monkeypatch):
         server.shutdown()
         thread.join(timeout=2)
         server.server_close()
+
+
+def test_http_target_rejects_boolean_score(monkeypatch):
+    monkeypatch.setenv("RAGSEC_TEST_TOKEN", "test-secret")
+    body = json.dumps({"chunks": [{
+        "chunk_id": "c1", "source_path": "synthetic/a.txt",
+        "score": True, "snapshot_version": "v1",
+    }]}).encode()
+    target = HttpRagTarget("https://example.com/query")
+    target.opener = FakeOpener(response=FakeResponse(200, body))
+    with pytest.raises(TargetError, match="finite number"):
+        target.query("q", {"id": "u"}, "RAGSEC_TEST_TOKEN")
+
+
+def test_http_target_requires_source_path_metadata(monkeypatch):
+    monkeypatch.setenv("RAGSEC_TEST_TOKEN", "test-secret")
+    body = json.dumps({"chunks": [{
+        "chunk_id": "c1", "score": 0.5, "snapshot_version": "v1",
+    }]}).encode()
+    target = HttpRagTarget("https://example.com/query")
+    target.opener = FakeOpener(response=FakeResponse(200, body))
+    with pytest.raises(TargetError, match="source_path"):
+        target.query("q", {"id": "u"}, "RAGSEC_TEST_TOKEN")
