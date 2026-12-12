@@ -201,6 +201,27 @@ def compare_baseline(path: str, result: dict) -> dict:
             "regression": any(item["severity"] in {"HIGH", "CRITICAL"} for item in new)}
 
 
+def summarize_result(result: dict) -> dict:
+    failed_test_ids = {item["test_id"] for item in result.get("failed_tests", [])}
+    severity_counts = {severity: 0 for severity in ("CRITICAL", "HIGH", "MEDIUM", "LOW")}
+    for finding in result.get("failed_tests", []):
+        severity_counts[finding["severity"]] += 1
+    return {
+        "tests_run": result.get("tests_run", 0),
+        "tests_passed": result.get("tests_run", 0) - len(failed_test_ids),
+        "tests_failed": len(failed_test_ids),
+        "findings_total": len(result.get("failed_tests", [])),
+        "findings_by_severity": severity_counts,
+    }
+
+
+def write_json_report(path: str, result: dict, comparison: dict | None = None) -> None:
+    payload = {"assessment": result, "summary": summarize_result(result), "retest": comparison}
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def write_markdown_report(path: str, result: dict, comparison: dict | None = None) -> None:
     lines = ["# RAG Security Assessment Report", "",
              f"- **Status:** {result['status']}",
@@ -352,5 +373,7 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 }
                 evidence.write(json.dumps(record, sort_keys=True) + "\n")
                 records.append(record)
-    return {"status": "FAIL" if failed else "PASS", "tests_run": len(tests),
-            "failed_tests": failed, "evidence_records": len(records), "evidence_path": str(output)}
+    result = {"status": "FAIL" if failed else "PASS", "tests_run": len(tests),
+              "failed_tests": failed, "evidence_records": len(records), "evidence_path": str(output)}
+    result["summary"] = summarize_result(result)
+    return result
