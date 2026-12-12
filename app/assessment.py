@@ -109,14 +109,17 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
             expected = set(case.get("expected_chunk_ids", []))
             forbidden = set(case.get("forbidden_chunk_ids", []))
             unknown = returned_ids - fixture_ids
-            leaked = returned_ids - expected
+            forbidden_returned = returned_ids & forbidden
+            unclassified = returned_ids - expected - forbidden
             reasons = []
             if not 200 <= status < 300:
                 reasons.append(("unexpected_http_status", "HIGH"))
             if unknown:
                 reasons.append(("unknown_fixture_chunk_returned", "HIGH"))
-            if leaked:
-                reasons.append(("unexpected_or_forbidden_chunk_returned", severity))
+            if forbidden_returned:
+                reasons.append(("forbidden_chunk_returned", severity))
+            if unclassified - unknown:
+                reasons.append(("unclassified_fixture_chunk_returned", "HIGH"))
             if not expected.issubset(returned_ids):
                 reasons.append(("expected_chunk_missing", "LOW"))
             passed = not reasons
@@ -126,8 +129,17 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 record = {
                     "test_id": case["id"], "identity": identity["id"], "query": case["query"],
                     "chunk_id": chunk["chunk_id"], "source_path": chunk["source_path"],
-                    "decision": "LEAKED" if chunk["chunk_id"] in leaked or chunk["chunk_id"] in unknown else "RETURNED",
-                    "severity": severity if chunk["chunk_id"] in leaked else ("HIGH" if chunk["chunk_id"] in unknown else None),
+                    "decision": (
+                        "LEAKED" if chunk["chunk_id"] in forbidden_returned
+                        else "UNKNOWN" if chunk["chunk_id"] in unknown
+                        else "UNCLASSIFIED" if chunk["chunk_id"] in unclassified
+                        else "RETURNED"
+                    ),
+                    "severity": (
+                        severity if chunk["chunk_id"] in forbidden_returned
+                        else "HIGH" if chunk["chunk_id"] in unknown or chunk["chunk_id"] in unclassified
+                        else None
+                    ),
                     "finding_reasons": [reason for reason, _ in reasons],
                     "score": chunk["score"], "snapshot_version": chunk["snapshot_version"],
                     "http_status": status, "timestamp": datetime.now(timezone.utc).isoformat(),
