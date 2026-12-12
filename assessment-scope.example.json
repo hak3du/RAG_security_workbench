@@ -1,0 +1,12 @@
+{
+  "endpoint": "https://rag.example.test/api/query",
+  "expires_at": "2099-01-01T00:00:00+00:00",
+  "allowed_test_ids": [
+    "finance-authorized",
+    "marketing-cannot-read-finance",
+    "tenant-b-cannot-read-tenant-a",
+    "guest-cannot-read-finance"
+  ],
+  "max_requests": 4,
+  "signature": "REPLACE_WITH_HMAC_SHA256_HEX"
+}
