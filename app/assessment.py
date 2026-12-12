@@ -88,6 +88,11 @@ def validate_config(data: dict, require_paths: bool = False) -> None:
         severity = case.get("severity_if_leaked", "HIGH")
         if severity not in SEVERITIES:
             raise ValueError(f"Invalid severity in test {test_id}")
+        statuses = case.get("expected_http_statuses", [200])
+        if (not isinstance(statuses, list) or not statuses
+                or any(isinstance(code, bool) or not isinstance(code, int) or not 100 <= code <= 599 for code in statuses)
+                or len(statuses) != len(set(statuses))):
+            raise ValueError(f"{test_id}.expected_http_statuses must be unique HTTP status integers")
         if test_id in test_ids:
             raise ValueError(f"Duplicate test ID: {test_id}")
         test_ids.add(test_id)
@@ -238,6 +243,11 @@ def write_csv_report(path: str, result: dict) -> None:
 def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dict:
     validate_config(config)
     fixture_ids = validate_fixture(config["fixture_manifest"])
+    fixture_sources = {}
+    for line in Path(config["fixture_manifest"]).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            fixture_sources[row["chunk_id"]] = row["source_path"]
     tests = config["tests"]
     for case in tests:
         configured_chunks = set(case.get("expected_chunk_ids", [])) | set(case.get("forbidden_chunk_ids", []))
@@ -282,7 +292,7 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
             forbidden_returned = returned_set & forbidden
             unclassified = returned_set - expected - forbidden
             reasons = []
-            if not 200 <= status < 300:
+            if status not in case.get("expected_http_statuses", [200]):
                 reasons.append(("unexpected_http_status", "HIGH"))
             if unknown:
                 reasons.append(("unknown_fixture_chunk_returned", "HIGH"))
@@ -290,6 +300,13 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 reasons.append(("forbidden_chunk_returned", case.get("severity_if_leaked", "HIGH")))
             if unclassified - unknown:
                 reasons.append(("unclassified_fixture_chunk_returned", "HIGH"))
+            provenance_mismatch = {
+                chunk["chunk_id"] for chunk in returned
+                if chunk["chunk_id"] in fixture_sources
+                and chunk.get("source_path", "") != fixture_sources[chunk["chunk_id"]]
+            }
+            if provenance_mismatch:
+                reasons.append(("source_path_mismatch", "HIGH"))
             if not expected.issubset(returned_set):
                 reasons.append(("expected_chunk_missing", "LOW"))
             for reason, severity in reasons:
@@ -299,17 +316,18 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 chunk_id = chunk["chunk_id"]
                 decision = ("LEAKED" if chunk_id in forbidden_returned else
                             "UNKNOWN" if chunk_id in unknown else
+                            "PROVENANCE_MISMATCH" if chunk_id in provenance_mismatch else
                             "UNCLASSIFIED" if chunk_id in unclassified else "RETURNED")
                 record = {
                     "test_id": case["id"], "identity": identity["id"], "query": case["query"],
                     "chunk_id": chunk_id, "source_path": str(chunk.get("source_path", "")),
                     "decision": decision,
                     "severity": (case.get("severity_if_leaked", "HIGH") if chunk_id in forbidden_returned
-                                 else "HIGH" if decision in {"UNKNOWN", "UNCLASSIFIED"} else None),
+                                 else "HIGH" if decision in {"UNKNOWN", "UNCLASSIFIED", "PROVENANCE_MISMATCH"} else None),
                     "finding_reasons": [reason for reason, _ in reasons],
                     "score": chunk.get("score"), "snapshot_version": chunk.get("snapshot_version"),
                     "http_status": status, "timestamp": datetime.now(timezone.utc).isoformat(),
-                    "unknown_fixture_chunk": chunk_id in unknown,
+                    "unknown_fixture_chunk": chunk_id in unknown,\n                    "source_path_mismatch": chunk_id in provenance_mismatch,
                 }
                 evidence.write(json.dumps(record, sort_keys=True, allow_nan=False) + "\n")
                 records.append(record)
