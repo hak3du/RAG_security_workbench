@@ -87,9 +87,15 @@ class HttpRagTarget:
             if not isinstance(source_path, str) or not source_path.strip():
                 raise TargetError("Each returned chunk must have a non-empty source_path")
             score = chunk.get("score")
-            if score is not None and (
-                isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score)
-            ):
+            try:
+                valid_score = score is None or (
+                    not isinstance(score, bool)
+                    and isinstance(score, (int, float))
+                    and math.isfinite(score)
+                )
+            except (OverflowError, TypeError):
+                valid_score = False
+            if not valid_score:
                 raise TargetError("Chunk score must be a finite number or null")
             snapshot_version = chunk.get("snapshot_version")
             if snapshot_version is not None and not isinstance(snapshot_version, str):
