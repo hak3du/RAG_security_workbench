@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rag-security-workbench"
-version = "0.2.1"
-description = "Evidence-led RAG security assessment and review workbench"
+version = "0.3.0"
+description = "Scoped RAG security assessment, evidence and retest workbench"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0,<7"]
 
