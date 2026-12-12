@@ -33,12 +33,13 @@ Each JSONL row records test ID, identity, query, chunk ID, source path, decision
 
 ## Expanded v0.2 assessment coverage
 
-The example matrix now includes:
-- Authorized finance retrieval and role/tenant denial checks.
+The nine-case example matrix includes:
+- Positive authorized retrieval for finance and tenant-B operations, plus role/tenant denial checks.
+- Fixture ACL consistency checks: expected chunks must be authorized for the identity, and forbidden chunks must be denied by tenant, role, or approval state.
 - An unapproved synthetic poisoned-source retrieval attempt.
 - Exact source-path comparison against the fixture manifest to identify provenance mismatch/source laundering indicators.
 - Revoked-credential denial (expected HTTP 401/403) and stale-entitlement denial (expected 200 with no chunks or 401/403).
-- Stable finding fingerprints, approved retest baselines, new/resolved finding comparison, and Markdown/CSV exports.
+- Stable finding fingerprints, approved retest baselines, new/resolved finding comparison, and Markdown, CSV and machine-readable JSON exports with severity metrics.
 
 The poisoned-source case checks whether a known unapproved chunk is returned; it does not prove that arbitrary prompt injection is detected. Source-path mismatch is an integrity/provenance signal requiring investigation, not proof of malicious substitution. Revocation and stale-entitlement cases require customer-provisioned credentials and target-side state; a local fixture cannot establish the correctness of the customer's identity provider.
 
