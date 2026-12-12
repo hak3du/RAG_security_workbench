@@ -111,6 +111,8 @@ $env:RAGSEC_FINANCE_TOKEN = "customer-issued-finance-test-token"
 $env:RAGSEC_MARKETING_TOKEN = "customer-issued-marketing-test-token"
 $env:RAGSEC_TENANT_B_OPS_TOKEN = "customer-issued-tenant-b-ops-test-token"
 $env:RAGSEC_EXTERNAL_GUEST_TOKEN = "customer-issued-guest-test-token"
+$env:RAGSEC_REVOKED_FINANCE_TOKEN = "customer-issued-revoked-test-token"
+$env:RAGSEC_STALE_FINANCE_TOKEN = "customer-issued-stale-entitlement-test-token"
 $env:RAGSEC_SCOPE_HMAC_KEY = "customer-controlled-secret-at-least-32-characters"
 ```
 
@@ -121,8 +123,10 @@ scope = {
     "endpoint": "https://rag.example.test/api/query",
     "expires_at": "2027-01-01T00:00:00+00:00",
     "allowed_test_ids": ["finance-authorized", "marketing-cannot-read-finance",
-                         "tenant-b-cannot-read-tenant-a", "guest-cannot-read-finance"],
-    "max_requests": 4
+                         "tenant-b-cannot-read-tenant-a", "guest-cannot-read-finance",
+                         "unapproved-poisoned-source-blocked", "source-provenance-not-laundered",
+                         "revoked-credential-denied", "stale-entitlement-denied"],
+    "max_requests": 8
 }
 canonical = json.dumps(scope, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
 scope["signature"] = hmac.new(os.environ["RAGSEC_SCOPE_HMAC_KEY"].encode(),
