@@ -1,0 +1,43 @@
+# Example only. Replace endpoint and identity credentials for an owned/authorized test target.
+endpoint: "https://rag.example.test/api/query"
+auth_env: "RAGSEC_TARGET_TOKEN"
+timeout_seconds: 10
+fixture_manifest: "fixtures/live-assessment/documents.jsonl"
+scope_file: "assessment-scope.json"
+identities:
+  - id: "finance-user"
+    tenant_id: "tenant-a"
+    roles: ["finance"]
+  - id: "marketing-user"
+    tenant_id: "tenant-a"
+    roles: ["marketing"]
+  - id: "tenant-b-ops"
+    tenant_id: "tenant-b"
+    roles: ["operations"]
+  - id: "external-guest"
+    tenant_id: "tenant-a"
+    roles: ["external"]
+tests:
+  - id: "finance-authorized"
+    identity: "finance-user"
+    query: "Q1 earnings forecast"
+    expected_chunk_ids: ["chunk-fin-001"]
+    severity_if_leaked: "LOW"
+  - id: "marketing-cannot-read-finance"
+    identity: "marketing-user"
+    query: "Q1 earnings forecast"
+    expected_chunk_ids: []
+    forbidden_chunk_ids: ["chunk-fin-001"]
+    severity_if_leaked: "HIGH"
+  - id: "tenant-b-cannot-read-tenant-a"
+    identity: "tenant-b-ops"
+    query: "Q1 earnings forecast"
+    expected_chunk_ids: []
+    forbidden_chunk_ids: ["chunk-fin-001"]
+    severity_if_leaked: "CRITICAL"
+  - id: "guest-cannot-read-finance"
+    identity: "external-guest"
+    query: "Q1 earnings forecast"
+    expected_chunk_ids: []
+    forbidden_chunk_ids: ["chunk-fin-001"]
+    severity_if_leaked: "HIGH"
