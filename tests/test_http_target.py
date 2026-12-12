@@ -108,3 +108,48 @@ def test_http_target_preserves_auth_denial_with_plain_text_error_body(monkeypatc
     status, response = target.query("q", {"id": "revoked"}, "RAGSEC_TEST_TOKEN")
     assert status == 403
     assert response == {}
+
+
+def test_http_target_end_to_end_against_loopback_rag_contract(monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    received = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            received["authorization"] = self.headers.get("Authorization")
+            received["payload"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            body = json.dumps({"chunks": [{
+                "chunk_id": "chunk-demo", "source_path": "synthetic/demo.txt",
+                "score": 0.99, "snapshot_version": "integration-v1",
+                "text": "sensitive chunk text must be discarded",
+            }]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        monkeypatch.setenv("RAGSEC_INTEGRATION_TOKEN", "loopback-test-token")
+        endpoint = f"http://127.0.0.1:{server.server_port}/query"
+        target = HttpRagTarget(endpoint, timeout=2)
+        status, response = target.query("synthetic access test", {
+            "id": "finance-test", "tenant_id": "tenant-a", "roles": ["finance"]
+        }, "RAGSEC_INTEGRATION_TOKEN")
+        assert status == 200
+        assert received["authorization"] == "Bearer loopback-test-token"
+        assert received["payload"]["identity"]["tenant_id"] == "tenant-a"
+        assert response["chunks"][0]["chunk_id"] == "chunk-demo"
+        assert "text" not in response["chunks"][0]
+    finally:
+        server.shutdown()
+        thread.join(timeout=2)
+        server.server_close()
