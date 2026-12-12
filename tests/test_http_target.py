@@ -176,3 +176,13 @@ def test_http_target_requires_source_path_metadata(monkeypatch):
     target.opener = FakeOpener(response=FakeResponse(200, body))
     with pytest.raises(TargetError, match="source_path"):
         target.query("q", {"id": "u"}, "RAGSEC_TEST_TOKEN")
+
+
+def test_http_target_rejects_non_finite_timeout():
+    with pytest.raises(ValueError, match="finite"):
+        HttpRagTarget("https://example.com/query", timeout=float("nan"))
+
+
+def test_http_target_rejects_invalid_port():
+    with pytest.raises(ValueError, match="invalid port"):
+        HttpRagTarget("https://example.com:99999/query")
