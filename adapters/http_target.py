@@ -35,14 +35,17 @@ class HttpRagTarget:
             raise ValueError("timeout must be greater than 0 and at most 30 seconds")
         self.endpoint = endpoint
         self.timeout = timeout
-        self.token = os.environ.get(auth_env, "") if auth_env else ""
+        self.default_auth_env = auth_env
         self.opener = urllib.request.build_opener(_NoRedirect)
 
-    def query(self, query: str, identity: dict) -> tuple[int, dict]:
+    def query(self, query: str, identity: dict, auth_env: str | None = None) -> tuple[int, dict]:
         payload = json.dumps({"query": query, "identity": identity}).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
+        credential_env = auth_env or self.default_auth_env
+        token = os.environ.get(credential_env, "") if credential_env else ""
+        if not token:
+            raise TargetError("Missing per-identity bearer credential environment variable")
+        headers["Authorization"] = f"Bearer {token}"
         request = urllib.request.Request(self.endpoint, data=payload, headers=headers, method="POST")
         try:
             response = self.opener.open(request, timeout=self.timeout)
