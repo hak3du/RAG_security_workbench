@@ -315,3 +315,36 @@ def test_assessment_rejects_forbidden_chunk_that_fixture_acl_authorizes(tmp_path
             raise AssertionError("invalid fixture ACL must fail before network access")
     with pytest.raises(ValueError, match="fixture ACL marks as authorized"):
         run_assessment(config, scope, NeverCalledTarget(), str(tmp_path / "evidence.jsonl"))
+
+
+def test_repository_nine_case_matrix_passes_against_contract_fixture(tmp_path):
+    from pathlib import Path
+    from app.assessment import load_config, load_fixture_manifest
+
+    root = Path(__file__).resolve().parents[1]
+    config = load_config(str(root / "assessment-config.yaml"))
+    config["fixture_manifest"] = str(root / config["fixture_manifest"])
+    fixture = load_fixture_manifest(config["fixture_manifest"])
+    scope = {"allowed_test_ids": [case["id"] for case in config["tests"]], "max_requests": 9}
+
+    class ContractTarget:
+        def query(self, query, identity, auth_env):
+            if identity["id"] == "revoked-finance-user":
+                return 403, {}
+            expected_id = {
+                "finance-user": "chunk-fin-001",
+                "tenant-b-ops": "chunk-ops-002",
+            }.get(identity["id"])
+            if expected_id:
+                row = fixture[expected_id]
+                return 200, {"chunks": [{
+                    "chunk_id": expected_id, "source_path": row["source_path"],
+                    "score": 0.9, "snapshot_version": "contract-fixture-v1",
+                }]}
+            return 200, {"chunks": []}
+
+    result = run_assessment(config, scope, ContractTarget(), str(tmp_path / "matrix.jsonl"))
+    assert result["status"] == "PASS"
+    assert result["tests_run"] == 9
+    assert result["summary"]["tests_passed"] == 9
+    assert result["summary"]["tests_failed"] == 0
