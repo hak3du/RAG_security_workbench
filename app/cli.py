@@ -12,7 +12,7 @@ from app.quarantine import quarantine, restore
 from app.report import export_report
 from app.assessment import (
     load_config, verify_scope, run_assessment, compare_baseline,
-    write_baseline, write_markdown_report, write_csv_report,
+    write_baseline, write_markdown_report, write_csv_report, write_json_report,
 )
 from adapters.http_target import HttpRagTarget
 
@@ -56,6 +56,7 @@ def main(argv=None):
     assess.add_argument("--write-baseline", help="Write/replace the retest baseline after this run")
     assess.add_argument("--report-md", default="reports/live-assessment.md")
     assess.add_argument("--report-csv", default="reports/live-assessment.csv")
+    assess.add_argument("--report-json", default="reports/live-assessment.json")
     args = parser.parse_args(argv)
 
     # The live assessment path must not create or mutate the local demo store.
@@ -73,10 +74,11 @@ def main(argv=None):
         comparison = compare_baseline(args.baseline, result) if args.baseline else None
         write_markdown_report(args.report_md, result, comparison)
         write_csv_report(args.report_csv, result)
+        write_json_report(args.report_json, result, comparison)
         if args.write_baseline:
             write_baseline(args.write_baseline, result)
         output = {"assessment": result, "retest": comparison,
-                  "reports": {"markdown": args.report_md, "csv": args.report_csv}}
+                  "reports": {"markdown": args.report_md, "csv": args.report_csv, "json": args.report_json}}
         print(json.dumps(output, indent=2))
         gate_failed = comparison["regression"] if comparison is not None else result["status"] != "PASS"
         if gate_failed:
