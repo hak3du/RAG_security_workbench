@@ -60,6 +60,8 @@ def main(argv=None):
 
     # The live assessment path must not create or mutate the local demo store.
     if args.command == "assess":
+        if args.baseline and args.write_baseline:
+            raise SystemExit("Use either --baseline or --write-baseline in one run, not both")
         config = load_config(args.config)
         if config["endpoint"] != args.endpoint:
             raise SystemExit("Endpoint argument must exactly match endpoint in assessment config")
@@ -76,7 +78,8 @@ def main(argv=None):
         output = {"assessment": result, "retest": comparison,
                   "reports": {"markdown": args.report_md, "csv": args.report_csv}}
         print(json.dumps(output, indent=2))
-        if result["status"] != "PASS" or (comparison and comparison["regression"]):
+        gate_failed = comparison["regression"] if comparison is not None else result["status"] != "PASS"
+        if gate_failed:
             raise SystemExit(2)
         return
 
