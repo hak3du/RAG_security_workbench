@@ -58,3 +58,12 @@ def test_unmatched_query_does_not_return_arbitrary_document(store):
 def test_quarantine_cannot_be_applied_twice(store):
     quarantine(store,"NW-POL-001","reviewer-1","first review")
     with pytest.raises(ValueError): quarantine(store,"NW-POL-001","reviewer-1","duplicate action")
+def test_report_uses_portable_source_paths(store):
+    report = build_report(store)
+    assert all(item["source"] == "fixtures/documents/demo.jsonl" for item in report["inventory"])
+    assert all("\\\\" not in item["source"] and not Path(item["source"]).is_absolute() for item in report["inventory"])
+def test_finding_evidence_names_matched_rules_without_document_content(store):
+    finding = next(f for f in review_queue(store.all()) if f.document_id == "NW-UNAPP-004")
+    assert "instruction_override" in finding.evidence
+    assert "secret_exfiltration_language" in finding.evidence
+    assert "not_approved_for_ingestion" in finding.evidence
