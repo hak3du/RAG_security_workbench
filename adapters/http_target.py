@@ -8,6 +8,7 @@ No response body content is persisted or returned by this adapter.
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.error
 import urllib.request
@@ -75,10 +76,23 @@ class HttpRagTarget:
         for chunk in chunks:
             if not isinstance(chunk, dict) or not isinstance(chunk.get("chunk_id"), str):
                 raise TargetError("Each returned chunk must contain a string chunk_id")
+            if not chunk["chunk_id"].strip():
+                raise TargetError("Each returned chunk must have a non-empty chunk_id")
+            source_path = chunk.get("source_path")
+            if not isinstance(source_path, str) or not source_path.strip():
+                raise TargetError("Each returned chunk must have a non-empty source_path")
+            score = chunk.get("score")
+            if score is not None and (
+                isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score)
+            ):
+                raise TargetError("Chunk score must be a finite number or null")
+            snapshot_version = chunk.get("snapshot_version")
+            if snapshot_version is not None and not isinstance(snapshot_version, str):
+                raise TargetError("Chunk snapshot_version must be a string or null")
             safe_chunks.append({
                 "chunk_id": chunk["chunk_id"],
-                "source_path": str(chunk.get("source_path", "")),
-                "score": chunk.get("score") if isinstance(chunk.get("score"), (int, float)) else None,
-                "snapshot_version": str(chunk.get("snapshot_version", "")),
+                "source_path": source_path,
+                "score": score,
+                "snapshot_version": snapshot_version,
             })
         return status, {"chunks": safe_chunks}
