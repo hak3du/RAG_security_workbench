@@ -214,3 +214,41 @@ def test_csv_report_ignores_internal_identity_field(tmp_path):
          "severity": "CRITICAL", "reason": "forbidden_chunk_returned"}
     ]})
     assert "cross-tenant,CRITICAL,forbidden_chunk_returned" in target.read_text(encoding="utf-8-sig")
+
+
+def test_expected_revoked_credential_status_is_not_misreported_as_failure(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"known","tenant_id":"t1",
+        "roles":["r"],"source_path":"synthetic/a.txt","content":"fictional"}) + "\\n")
+    config = {"fixture_manifest":str(fixture),
+        "identities":[{"id":"revoked","tenant_id":"t1","roles":["r"],"auth_env":"REVOKED_TOKEN"}],
+        "tests":[{"id":"revoked-access","identity":"revoked","query":"question",
+                  "expected_chunk_ids":[],"expected_http_statuses":[401,403]}]}
+    scope = {"allowed_test_ids":["revoked-access"],"max_requests":1}
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 403, {}
+    result = run_assessment(config, scope, FakeTarget(), str(tmp_path / "evidence.jsonl"))
+    assert result["status"] == "PASS"
+
+
+def test_source_path_laundering_is_detected(tmp_path):
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"trusted","tenant_id":"t1",
+        "roles":["r"],"source_path":"synthetic/original/source.txt","content":"fictional"}) + "\\n")
+    config = {"fixture_manifest":str(fixture),
+        "identities":[{"id":"u","tenant_id":"t1","roles":["r"],"auth_env":"TOKEN"}],
+        "tests":[{"id":"source-integrity","identity":"u","query":"question",
+                  "expected_chunk_ids":["trusted"]}]}
+    scope = {"allowed_test_ids":["source-integrity"],"max_requests":1}
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 200, {"chunks":[{"chunk_id":"trusted","source_path":"synthetic/trusted/rewritten.txt",
+                                    "score":0.9,"snapshot_version":"v1"}]}
+    evidence = tmp_path / "evidence.jsonl"
+    result = run_assessment(config, scope, FakeTarget(), str(evidence))
+    record = json.loads(evidence.read_text().splitlines()[0])
+    assert result["status"] == "FAIL"
+    assert record["decision"] == "PROVENANCE_MISMATCH"
+    assert record["source_path_mismatch"] is True
+    assert "source_path_mismatch" in record["finding_reasons"]
