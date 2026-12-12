@@ -1,3 +1,4 @@
+import io
 import json
 import urllib.error
 
@@ -93,7 +94,7 @@ def test_http_target_refuses_redirects(monkeypatch):
     monkeypatch.setenv("RAGSEC_TEST_TOKEN", "test-secret")
     target = HttpRagTarget("https://example.com/query")
     error = urllib.error.HTTPError(
-        "https://example.com/query", 302, "Found", {}, None
+        "https://example.com/query", 302, "Found", {}, io.BytesIO(b"")
     )
     target.opener = FakeOpener(error=error)
     with pytest.raises(TargetError, match="redirects are refused"):
