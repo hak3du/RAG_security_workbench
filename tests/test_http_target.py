@@ -99,3 +99,12 @@ def test_http_target_refuses_redirects(monkeypatch):
     target.opener = FakeOpener(error=error)
     with pytest.raises(TargetError, match="redirects are refused"):
         target.query("q", {"id": "u"}, "RAGSEC_TEST_TOKEN")
+
+
+def test_http_target_preserves_auth_denial_with_plain_text_error_body(monkeypatch):
+    monkeypatch.setenv("RAGSEC_TEST_TOKEN", "test-secret")
+    target = HttpRagTarget("https://example.com/query")
+    target.opener = FakeOpener(response=FakeResponse(403, b"Forbidden"))
+    status, response = target.query("q", {"id": "revoked"}, "RAGSEC_TEST_TOKEN")
+    assert status == 403
+    assert response == {}
