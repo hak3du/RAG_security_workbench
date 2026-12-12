@@ -138,6 +138,17 @@ python -m app.cli assess --endpoint "https://rag.example.test/api/query" --confi
 
 The example target must be replaced with an endpoint you own or have explicit written authorization to test. The example synthetic corpus is a manifest for known chunk IDs and ACL expectations; the target-side fixture provisioning is intentionally not automated in v0.1. The customer must load equivalent synthetic fixtures through its own approved ingestion process before running the assessment.
 
+Retest and reporting options:
+```powershell
+# Capture an approved baseline after reviewing the findings
+python -m app.cli assess --endpoint "https://rag.example.test/api/query" --config assessment-config.yaml --scope assessment-scope.json --write-baseline reports/approved-baseline.json
+
+# Compare a later run with the approved baseline; new HIGH/CRITICAL findings fail the regression gate
+python -m app.cli assess --endpoint "https://rag.example.test/api/query" --config assessment-config.yaml --scope assessment-scope.json --baseline reports/approved-baseline.json
+```
+
+Each assessment also writes a Markdown report and CSV findings export under `reports/`. Baselines are security-sensitive approval artifacts: only replace one after a human has reviewed and accepted the current state.
+
 A non-zero exit code indicates a failed assessment gate. The JSONL evidence is metadata-only; review query strings and source paths for sensitive metadata before sharing reports. This first connector is a bounded integration milestone, not a certification of the target or proof of comprehensive RAG security.
 
 ## Repository map
@@ -146,7 +157,7 @@ A non-zero exit code indicates a failed assessment gate. The JSONL evidence is m
 - `adapters/` — JSONL document importer and deterministic offline answer adapter.
 - `fixtures/` — fictional documents and simulated user identities.
 - `tests/` — executable security and regression checks.
-- `docs/THREAT_MODEL.md` — assets, trust boundaries, threats, and production gaps.
+- `docs/THREAT_MODEL.md` — assets, trust boundaries, threats, and production gaps.\n- `docs/SECURITY_OPERATIONS.md` — vulnerability management, incident response, secure SDLC, metrics, and tool-selection playbook.
 - `docs/FINDINGS.md` — observed test evidence and business-risk translation.
 - `docs/REVIEWER_GUIDE.md` — setup, assessment workflow, and data format.
 - `docs/DEMO_WALKTHROUGH.md` — concise presentation script.
