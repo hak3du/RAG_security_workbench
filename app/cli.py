@@ -54,7 +54,7 @@ def main(argv=None):
     elif args.command=="demo":
         if not store.all():
             docs=load_jsonl(ROOT/"fixtures/documents/demo.jsonl"); store.replace_all(docs); print(f"Loaded {len(docs)} fictional demo documents")
-        print("\\n== Allowed user query =="); print(json.dumps(answer_question(store,load_principal("alice"),"employee leave policy",OfflineTestAdapter()),indent=2))
-        print("\\n== Review queue =="); print(json.dumps([f.__dict__ for f in review_queue(store.all())],indent=2))
-        export_report(store,"reports/security-review.json"); print("\\nReport: reports/security-review.json")
+        print("\n== Allowed user query =="); print(json.dumps(answer_question(store,load_principal("alice"),"employee leave policy",OfflineTestAdapter()),indent=2))
+        print("\n== Review queue =="); print(json.dumps([f.__dict__ for f in review_queue(store.all())],indent=2))
+        export_report(store,"reports/security-review.json"); print("\nReport: reports/security-review.json")
 if __name__=="__main__": main()
