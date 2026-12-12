@@ -86,7 +86,7 @@ def validate_config(data: dict, require_paths: bool = False) -> None:
         if set(expected) & set(forbidden):
             raise ValueError(f"{test_id} cannot mark a chunk both expected and forbidden")
         severity = case.get("severity_if_leaked", "HIGH")
-        if severity not in SEVERITIES:
+        if not isinstance(severity, str) or severity not in SEVERITIES:
             raise ValueError(f"Invalid severity in test {test_id}")
         statuses = case.get("expected_http_statuses", [200])
         if (not isinstance(statuses, list) or not statuses
@@ -164,7 +164,7 @@ def validate_fixture(path: str) -> set[str]:
 
 
 def finding_fingerprint(finding: dict) -> str:
-    stable = {key: finding.get(key) for key in ("test_id", "identity", "chunk_id", "reason", "severity")}
+    stable = {key: finding.get(key) for key in ("test_id", "identity", "chunk_id", "chunk_ids", "reason", "severity")}
     return hashlib.sha256(_canonical(stable)).hexdigest()
 
 
@@ -309,9 +309,18 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 reasons.append(("source_path_mismatch", "HIGH"))
             if not expected.issubset(returned_set):
                 reasons.append(("expected_chunk_missing", "LOW"))
+            reason_chunks = {
+                "unknown_fixture_chunk_returned": sorted(unknown),
+                "forbidden_chunk_returned": sorted(forbidden_returned),
+                "unclassified_fixture_chunk_returned": sorted(unclassified - unknown),
+                "source_path_mismatch": sorted(provenance_mismatch),
+                "expected_chunk_missing": sorted(expected - returned_set),
+                "unexpected_http_status": [],
+            }
             for reason, severity in reasons:
                 failed.append({"test_id": case["id"], "identity": identity["id"],
-                               "severity": severity, "reason": reason})
+                               "severity": severity, "reason": reason,
+                               "chunk_ids": reason_chunks.get(reason, [])})
             for chunk in returned:
                 chunk_id = chunk["chunk_id"]
                 decision = ("LEAKED" if chunk_id in forbidden_returned else
