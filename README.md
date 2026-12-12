@@ -151,7 +151,7 @@ python -m app.cli assess --endpoint "https://rag.example.test/api/query" --confi
 python -m app.cli assess --endpoint "https://rag.example.test/api/query" --config assessment-config.yaml --scope assessment-scope.json --baseline reports/approved-baseline.json
 ```
 
-Each assessment also writes a Markdown report and CSV findings export under `reports/`. Baselines are security-sensitive approval artifacts: only replace one after a human has reviewed and accepted the current state.
+Each assessment also writes a Markdown executive report, CSV findings export, and machine-readable JSON report under `reports/`. The summary includes passed/failed test counts and findings by severity. Baselines are security-sensitive approval artifacts: only replace one after a human has reviewed and accepted the current state.
 
 A non-zero exit code indicates a failed assessment gate. The JSONL evidence is metadata-only; review query strings and source paths for sensitive metadata before sharing reports. This first connector is a bounded integration milestone, not a certification of the target or proof of comprehensive RAG security.
 
