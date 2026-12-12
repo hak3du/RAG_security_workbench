@@ -55,7 +55,7 @@ def test_assessment_records_metadata_only_and_flags_cross_tenant_leak(tmp_path):
                   "forbidden_chunk_ids":["secret-chunk"],"severity_if_leaked":"CRITICAL"}]}
     scope = {"allowed_test_ids":["deny-test"],"max_requests":1}
     class FakeTarget:
-        def query(self, query, identity):
+        def query(self, query, identity, auth_env):
             return 200, {"chunks":[{"chunk_id":"secret-chunk","source_path":"synthetic/t2/finance.txt",
                                     "score":0.9,"snapshot_version":"v4"}]}
     evidence = tmp_path / "findings.jsonl"
