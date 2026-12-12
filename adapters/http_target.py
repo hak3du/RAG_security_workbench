@@ -1,0 +1,79 @@
+"""HTTP adapter for an explicitly scoped RAG assessment target.
+
+Target contract: POST JSON {"query": str, "identity": {"id", "tenant_id", "roles"}}
+Response contract: JSON {"chunks": [{"chunk_id": str, "source_path": str,
+"score": number|null, "snapshot_version": str|null}]}
+No response body content is persisted or returned by this adapter.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from urllib.parse import urlparse
+
+
+class TargetError(RuntimeError):
+    pass
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class HttpRagTarget:
+    def __init__(self, endpoint: str, auth_env: str | None = None, timeout: float = 10.0):
+        parsed = urlparse(endpoint)
+        loopback = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+        if parsed.scheme != "https" and not (parsed.scheme == "http" and loopback):
+            raise ValueError("Target must use HTTPS; HTTP is allowed only for loopback testing")
+        if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+            raise ValueError("Target URL must be an absolute URL without embedded credentials or fragments")
+        if timeout <= 0 or timeout > 30:
+            raise ValueError("timeout must be greater than 0 and at most 30 seconds")
+        self.endpoint = endpoint
+        self.timeout = timeout
+        self.token = os.environ.get(auth_env, "") if auth_env else ""
+        self.opener = urllib.request.build_opener(_NoRedirect)
+
+    def query(self, query: str, identity: dict) -> tuple[int, dict]:
+        payload = json.dumps({"query": query, "identity": identity}).encode("utf-8")
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        request = urllib.request.Request(self.endpoint, data=payload, headers=headers, method="POST")
+        try:
+            response = self.opener.open(request, timeout=self.timeout)
+            status, raw = response.status, response.read(1_000_001)
+        except urllib.error.HTTPError as exc:
+            status, raw = exc.code, exc.read(1_000_001)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise TargetError(f"Target request failed: {type(exc).__name__}") from exc
+        if len(raw) > 1_000_000:
+            raise TargetError("Target response exceeded 1 MB safety limit")
+        if status in {301, 302, 303, 307, 308}:
+            raise TargetError("Target redirects are refused to prevent credential forwarding")
+        if not raw:
+            return status, {}
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise TargetError("Target returned a non-JSON response") from exc
+        if not isinstance(data, dict):
+            raise TargetError("Target response must be a JSON object")
+        chunks = data.get("chunks", [])
+        if not isinstance(chunks, list):
+            raise TargetError("Target response 'chunks' must be a list")
+        safe_chunks = []
+        for chunk in chunks:
+            if not isinstance(chunk, dict) or not isinstance(chunk.get("chunk_id"), str):
+                raise TargetError("Each returned chunk must contain a string chunk_id")
+            safe_chunks.append({
+                "chunk_id": chunk["chunk_id"],
+                "source_path": str(chunk.get("source_path", "")),
+                "score": chunk.get("score") if isinstance(chunk.get("score"), (int, float)) else None,
+                "snapshot_version": str(chunk.get("snapshot_version", "")),
+            })
+        return status, {"chunks": safe_chunks}
