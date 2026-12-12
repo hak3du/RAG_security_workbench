@@ -89,6 +89,54 @@ python -m pytest
 
 For the complete reviewer sequence and expected observations, see [the reviewer guide](docs/REVIEWER_GUIDE.md) and [the demo walkthrough](docs/DEMO_WALKTHROUGH.md).
 
+## Live assessment v0.1 (scoped HTTP connector)
+
+The workbench now includes an opt-in connector for assessing one existing RAG query endpoint. It does not deploy a RAG system or upload the synthetic corpus. The target must implement this JSON contract:
+
+- Request: `POST {"query": "...", "identity": {"id": "...", "tenant_id": "...", "roles": [...]}}`
+- Response: `{"chunks": [{"chunk_id": "...", "source_path": "...", "score": 0.9, "snapshot_version": "..."}]}`
+
+The connector sends only the configured test identity and query. It records chunk identifiers, source paths, decisions, scores, snapshot versions, HTTP status, and timestamps; it never writes returned chunk text to evidence. It uses HTTPS, permits HTTP only for loopback development, refuses redirects, limits responses to 1 MB, and reads bearer credentials from an environment variable.
+
+**Authorization gate:** every live run requires a scope JSON signed with HMAC-SHA256 using a customer-controlled secret of at least 32 characters. The signed scope binds the exact endpoint, expiry, allowed test IDs, and maximum request count. The signature is an integrity/authorization gate only when the key is controlled by the customer-authorized approver; it is not a substitute for a contract or written permission. Keep the separately signed scope letter with the engagement records.
+
+Install updated dependencies:
+```powershell
+python -m pip install -e ".[test]"
+```
+
+Configure `assessment-config.yaml` with the approved endpoint, identity roster, test cases, and fixture path. Set the target bearer token and scope key in the environment:
+```powershell
+$env:RAGSEC_TARGET_TOKEN = "customer-issued-test-token"
+$env:RAGSEC_SCOPE_HMAC_KEY = "customer-controlled-secret-at-least-32-characters"
+```
+
+Create a signed scope file from the customer-approved scope fields (the approver must perform/sign this step using their controlled key):
+```python
+import hashlib, hmac, json, os
+scope = {
+    "endpoint": "https://rag.example.test/api/query",
+    "expires_at": "2027-01-01T00:00:00+00:00",
+    "allowed_test_ids": ["finance-authorized", "marketing-cannot-read-finance",
+                         "tenant-b-cannot-read-tenant-a", "guest-cannot-read-finance"],
+    "max_requests": 4
+}
+canonical = json.dumps(scope, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+scope["signature"] = hmac.new(os.environ["RAGSEC_SCOPE_HMAC_KEY"].encode(),
+                              canonical, hashlib.sha256).hexdigest()
+with open("assessment-scope.json", "w", encoding="utf-8") as f:
+    json.dump(scope, f, indent=2)
+```
+
+Run only against the exact endpoint named in the signed scope:
+```powershell
+python -m app.cli assess --endpoint "https://rag.example.test/api/query" --config assessment-config.yaml --scope assessment-scope.json
+```
+
+The example target must be replaced with an endpoint you own or have explicit written authorization to test. The example synthetic corpus is a manifest for known chunk IDs and ACL expectations; the target-side fixture provisioning is intentionally not automated in v0.1. The customer must load equivalent synthetic fixtures through its own approved ingestion process before running the assessment.
+
+A non-zero exit code indicates a failed assessment gate. The JSONL evidence is metadata-only; review query strings and source paths for sensitive metadata before sharing reports. This first connector is a bounded integration milestone, not a certification of the target or proof of comprehensive RAG security.
+
 ## Repository map
 
 - `app/` — authorization, retrieval, answer handling, review, quarantine, reporting, and CLI.
