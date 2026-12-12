@@ -230,7 +230,7 @@ def write_csv_report(path: str, result: dict) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["test_id", "severity", "reason"])
+        writer = csv.DictWriter(handle, fieldnames=["test_id", "severity", "reason"], extrasaction="ignore")
         writer.writeheader()
         writer.writerows(result.get("failed_tests", []))
 
@@ -239,6 +239,14 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
     validate_config(config)
     fixture_ids = validate_fixture(config["fixture_manifest"])
     tests = config["tests"]
+    for case in tests:
+        configured_chunks = set(case.get("expected_chunk_ids", [])) | set(case.get("forbidden_chunk_ids", []))
+        unknown_configured = configured_chunks - fixture_ids
+        if unknown_configured:
+            raise ValueError(
+                f"Test {case['id']} references chunk IDs absent from the synthetic fixture manifest: "
+                f"{sorted(unknown_configured)}"
+            )
     allowed = set(scope["allowed_test_ids"])
     if len(tests) > scope["max_requests"] or any(case["id"] not in allowed for case in tests):
         raise ValueError("Assessment exceeds signed scope")
