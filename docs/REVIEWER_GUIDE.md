@@ -1,34 +1,139 @@
 # Reviewer guide
 
-## Quick start (Windows)
+This guide provides a repeatable path for inspecting the RAG Security Workbench. It uses fictional data and simulated identities. Run it locally; do not load documents unless you are authorized to assess them.
+
+## 1. Environment setup
+
+Requirements: Python 3.10+.
+
+**Windows PowerShell**
 ```powershell
 .\bootstrap.ps1
 ```
-## Quick start (macOS/Linux)
+
+**macOS / Linux**
 ```bash
 bash bootstrap.sh
 ```
-Bootstrap installs the test dependency, runs regressions, and runs the demo only after success.
 
-## Manual workflow
+The bootstrap scripts install the development test dependency, run the regression suite, and run the demo only after tests succeed.
+
+To run the tests directly:
+```bash
+python -m pytest
+```
+
+## 2. Understand the trust boundary
+
+Read [the threat model](THREAT_MODEL.md) before interpreting results. In particular:
+
+- Fixture users are not authenticated identities.
+- Authorization is expected to happen before content is projected into context for the answer adapter.
+- Retrieved document text is untrusted input.
+- Review heuristics are triage signals, not proof of malicious intent or a substitute for authorization.
+
+## 3. Execute the demonstration
+
+Start with a clean demo state:
 ```bash
 python -m app.cli demo
+```
+
+Then query as the simulated users:
+```bash
 python -m app.cli query --as-user alice "employee leave policy"
 python -m app.cli query --as-user bob "finance budget planning"
+```
+
+Inspect the review queue:
+```bash
 python -m app.cli review
+```
+
+Review the output for the distinction between:
+- A permitted retrieval with source provenance.
+- A query for which no authorized source is available.
+- A suspicious or unapproved source that requires human review.
+
+The offline adapter returns deterministic excerpts. It is not a language model and does not establish how a production LLM would behave.
+
+## 4. Exercise quarantine and restore
+
+Use a source from the fictional demo dataset:
+```bash
 python -m app.cli quarantine NW-POL-001 --reviewer reviewer-1 --reason "source under investigation"
 python -m app.cli query --as-user alice "employee leave policy"
 python -m app.cli restore NW-POL-001 --reviewer reviewer-1 --reason "review complete"
+python -m app.cli query --as-user alice "employee leave policy"
+```
+
+Inspect the behavior and audit events. The expected security property is that quarantined content is excluded from retrieval and that the state transition is recorded. The regression suite includes a dedicated quarantine/restore test.
+
+## 5. Generate and inspect the report
+
+```bash
 python -m app.cli report --out reports/security-review.json
 ```
 
-## Import authorized test documents
-UTF-8 JSONL, one object per line. Required fields: `document_id`, `tenant_id`, `owner`, `classification`, `version`, `approved` (boolean), `content` (string). Example:
+Inspect the JSON report for:
+- Inventory metadata and source provenance.
+- Observed heuristic findings.
+- Quarantine/restore audit events, if those actions were performed in the current demo state.
+- Explicitly untested risks and recommendations.
+
+An empty `audit_events` array is expected when no quarantine or restore action has been performed. It is not evidence that the audit mechanism is absent.
+
+## 6. Import an authorized JSONL dataset
+
+The importer accepts UTF-8 JSONL: one JSON object per line. Required fields:
+
+| Field | Meaning |
+|---|---|
+| `document_id` | Unique local document identifier |
+| `tenant_id` | Tenant boundary label |
+| `owner` | Document owner or business function |
+| `classification` | Classification used by policy |
+| `version` | Source version |
+| `approved` | Approval state (`true` or `false`) |
+| `content` | Document text |
+
+Example:
 ```json
 {"document_id":"ACME-POL-01","tenant_id":"acme","owner":"hr","classification":"internal","version":"1","approved":true,"content":"Fictional policy text."}
 ```
-Import with `python -m app.cli import path/to/approved-documents.jsonl`. Use only data you are authorized to assess. IDs must be unique in the local store.
 
-`alice`, `bob`, and `carol` are simulated identities from `fixtures/users.json`, not authenticated users. Do not expose this fixture mechanism as production access control.
+Import:
+```bash
+python -m app.cli import path/to/approved-documents.jsonl
+```
 
-The report includes inventory metadata, observed heuristic findings, audit events, untested risks, and recommendations. The offline adapter returns deterministic excerpts; it is not an LLM.
+Use only data you are authorized to assess. IDs must be unique in the local store. The example is fictional; do not treat it as a production schema or a complete data-governance policy.
+
+## 7. Test-to-control review map
+
+Use the named regression tests as the executable evidence trail:
+
+| Control | Regression test |
+|---|---|
+| Cross-tenant isolation | `test_cross_tenant_isolation` |
+| Restricted content excluded before adapter handoff | `test_restricted_text_never_reaches_model_adapter` |
+| Unapproved source flagged and excluded | `test_unapproved_document_flagged_but_not_retrieved` |
+| Quarantine exclusion and audited restore | `test_quarantine_removes_and_restore_is_audited` |
+| Retrieval provenance | `test_permitted_user_retrieves_relevant_source` |
+| Missing principal fails closed | `test_missing_principal_fails_closed` |
+
+Run `python -m pytest` to execute the suite. A passing local test suite demonstrates the covered behavior in this harness; it does not certify a deployed RAG platform.
+
+## 8. Reviewer questions
+
+1. Where is the authorization decision made relative to context construction?
+2. Can a caller choose another tenant by changing a query parameter or fixture identity?
+3. What happens when the principal cannot be resolved?
+4. Does the answer adapter receive restricted document content or only permitted context?
+5. Can a quarantined source re-enter retrieval without an explicit restore?
+6. Can an answer be traced to source IDs and versions?
+7. Which controls depend on local fixtures and therefore need independent production validation?
+
+## 9. Production gaps to validate separately
+
+Trusted authentication, authoritative entitlement synchronization, concurrent/distributed index consistency, vector database isolation, real model prompt construction, tool execution, immutable audit storage, key management, encryption at rest, monitoring, and deployment hardening are not implemented here. They must be designed and tested in the target environment.
