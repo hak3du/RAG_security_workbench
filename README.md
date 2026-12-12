@@ -166,6 +166,7 @@ A non-zero exit code indicates a failed assessment gate. The JSONL evidence is m
 - `docs/SECURITY_OPERATIONS.md` — vulnerability management, incident response, secure SDLC, metrics, and tool-selection playbook.
 - `docs/DETECTION_ENGINEERING.md` — RAG security detection rules, telemetry requirements, correlation, and triage.
 - `docs/ROLE_EVIDENCE_MATRIX.md` — maps senior security engineering responsibilities to verifiable artifacts and remaining validation.
+- `docs/LIVE_ASSESSMENT_V0.2.md` — live connector contract, scope gates, evidence model and limitations.
 - `docs/FINDINGS.md` — observed test evidence and business-risk translation.
 - `docs/REVIEWER_GUIDE.md` — setup, assessment workflow, and data format.
 - `docs/DEMO_WALKTHROUGH.md` — concise presentation script.
