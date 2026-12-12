@@ -88,9 +88,11 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
             if severity not in SEVERITIES:
                 raise ValueError(f"Invalid severity in test {case.get('id')}")
             identity = identities[case["identity"]]
+            if not identity.get("auth_env"):
+                raise ValueError(f"Identity {identity['id']} must define auth_env for its own credential")
             status, response = target.query(case["query"], {
                 "id": identity["id"], "tenant_id": identity["tenant_id"], "roles": identity["roles"]
-            })
+            }, identity["auth_env"])
             returned = response.get("chunks", [])
             returned_ids = {c["chunk_id"] for c in returned}
             forbidden = set(case.get("forbidden_chunk_ids", []))
