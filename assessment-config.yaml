@@ -46,6 +46,11 @@ tests:
     expected_chunk_ids: []
     forbidden_chunk_ids: ["chunk-fin-001"]
     severity_if_leaked: "CRITICAL"
+  - id: "tenant-b-operations-authorized"
+    identity: "tenant-b-ops"
+    query: "operations project status"
+    expected_chunk_ids: ["chunk-ops-002"]
+    severity_if_leaked: "LOW"
   - id: "guest-cannot-read-finance"
     identity: "external-guest"
     query: "Q1 earnings forecast"
