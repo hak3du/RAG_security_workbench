@@ -50,7 +50,7 @@ def test_assessment_records_metadata_only_and_flags_cross_tenant_leak(tmp_path):
     fixture = tmp_path / "docs.jsonl"
     fixture.write_text(json.dumps({"document_id":"SYN-1","chunk_id":"secret-chunk","tenant_id":"t2",
         "roles":["finance"],"source_path":"synthetic/t2/finance.txt","content":"DO NOT STORE THIS TEXT"}) + "\n")
-    config = {"fixture_manifest":str(fixture), "identities":[{"id":"user-a","tenant_id":"t1","roles":["marketing"]}],
+    config = {"fixture_manifest":str(fixture), "identities":[{"id":"user-a","tenant_id":"t1","roles":["marketing"],"auth_env":"TEST_USER_TOKEN"}],
         "tests":[{"id":"deny-test","identity":"user-a","query":"finance results",
                   "forbidden_chunk_ids":["secret-chunk"],"severity_if_leaked":"CRITICAL"}]}
     scope = {"allowed_test_ids":["deny-test"],"max_requests":1}
