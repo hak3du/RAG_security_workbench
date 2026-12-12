@@ -14,6 +14,7 @@ import yaml
 
 SEVERITIES = {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
 SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+DEFAULT_SCOPE_HMAC_ENV = "RAGSEC_SCOPE_HMAC_KEY"
 
 
 def _canonical(value: dict) -> bytes:
@@ -98,7 +99,9 @@ def validate_config(data: dict, require_paths: bool = False) -> None:
         test_ids.add(test_id)
 
 
-def verify_scope(scope_path: str, endpoint: str, secret_env: str = "RAGSEC_SCOPE_HMAC_KEY") -> dict:
+def verify_scope(scope_path: str, endpoint: str, secret_env: str | None = None) -> dict:
+    if secret_env is None:
+        secret_env = DEFAULT_SCOPE_HMAC_ENV
     secret = os.environ.get(secret_env, "")
     if len(secret) < 32:
         raise ValueError(f"{secret_env} must contain at least 32 characters")
