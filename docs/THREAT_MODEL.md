@@ -24,3 +24,23 @@ Document text and metadata; local fixture principals; index and quarantine/resto
 
 ## Out of scope / production requirements
 Trusted authentication, authoritative entitlement synchronization, concurrent/distributed index consistency, vector database isolation, real model prompt construction, tool execution, immutable audit storage, key management, encryption at rest, monitoring, and deployment hardening are not implemented. Production integration must independently design and test these controls.
+
+
+## Live assessment connector trust boundaries
+
+The optional live assessment client introduces additional trust boundaries:
+
+| Threat | Current control | Residual risk / required validation |
+|---|---|---|
+| Assessment run outside authorization | Customer-controlled HMAC scope binds exact endpoint, expiry, test IDs and request cap | HMAC is shared-key integrity, not a contract or independent signature; retain written authorization |
+| Bearer token forwarded to a redirect | Redirects are refused; credentials are read per identity from environment variables | Operator must verify endpoint ownership and protect local environment variables |
+| Returned customer content written to evidence | Adapter allow-lists chunk metadata and discards text; response size is capped | Query text, source paths, identity labels and version metadata may still be sensitive |
+| Cross-tenant or cross-role retrieval | Explicit expected/forbidden fixture chunk IDs and per-identity credentials | Target must bind bearer tokens to authenticated principals and ignore caller-supplied identity claims |
+| Stale or revoked identity remains active | Configurable expected HTTP denial outcomes and dedicated identity cases | Customer must provision genuinely revoked/stale credentials and verify identity-provider state |
+| Source laundering / provenance substitution | Returned source path compared with the synthetic fixture manifest | A mismatch is an investigation signal, not proof of malicious substitution |
+| Poisoned or unapproved source enters retrieval | Named synthetic poisoned chunk is explicitly forbidden for the configured test identity | This is a retrieval-exclusion check, not a general prompt-injection detector |
+| Malformed or oversized target response | JSON schema checks, duplicate-ID rejection, finite-score validation and 1 MB response cap | Vendor-specific contracts and edge cases still require target integration testing |
+
+## Live assessment limitations
+
+The connector is an operator-run assessment client, not an inline enforcement control. It does not change target policy, provision fixtures, revoke identities, quarantine customer sources, or automatically remediate findings. A passing result covers only the configured test cases and observed endpoint response. It does not certify the target's identity provider, vector database, model, tool integration, or production deployment.
