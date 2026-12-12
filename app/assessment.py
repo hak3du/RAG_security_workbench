@@ -153,14 +153,26 @@ def validate_fixture(path: str) -> set[str]:
                 raise ValueError(f"Fixture line {line_no} field {field} must be a non-empty string")
         if not row["document_id"].startswith("SYN-"):
             raise ValueError(f"Fixture line {line_no} is not marked synthetic")
-        if not isinstance(row["roles"], list) or not all(isinstance(role, str) for role in row["roles"]):
-            raise ValueError(f"Fixture line {line_no} roles must be a list of strings")
+        if not isinstance(row["roles"], list) or not row["roles"] or not all(isinstance(role, str) and role.strip() for role in row["roles"]):
+            raise ValueError(f"Fixture line {line_no} roles must be a non-empty list of strings")
+        if "approved" in row and not isinstance(row["approved"], bool):
+            raise ValueError(f"Fixture line {line_no} approved must be a boolean")
         if row["chunk_id"] in ids:
             raise ValueError(f"Duplicate synthetic chunk_id on line {line_no}")
         ids.add(row["chunk_id"])
     if not ids:
         raise ValueError("Synthetic fixture manifest is empty")
     return ids
+
+
+def load_fixture_manifest(path: str) -> dict[str, dict]:
+    validate_fixture(path)
+    records = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            records[row["chunk_id"]] = row
+    return records
 
 
 def finding_fingerprint(finding: dict) -> str:
@@ -266,21 +278,37 @@ def write_csv_report(path: str, result: dict) -> None:
 
 def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dict:
     validate_config(config)
-    fixture_ids = validate_fixture(config["fixture_manifest"])
-    fixture_sources = {}
-    for line in Path(config["fixture_manifest"]).read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            row = json.loads(line)
-            fixture_sources[row["chunk_id"]] = row["source_path"]
+    fixture_records = load_fixture_manifest(config["fixture_manifest"])
+    fixture_ids = set(fixture_records)
+    fixture_sources = {chunk_id: row["source_path"] for chunk_id, row in fixture_records.items()}
     tests = config["tests"]
+    identities_by_id = {identity["id"]: identity for identity in config["identities"]}
     for case in tests:
-        configured_chunks = set(case.get("expected_chunk_ids", [])) | set(case.get("forbidden_chunk_ids", []))
+        expected = set(case.get("expected_chunk_ids", []))
+        forbidden = set(case.get("forbidden_chunk_ids", []))
+        configured_chunks = expected | forbidden
         unknown_configured = configured_chunks - fixture_ids
         if unknown_configured:
             raise ValueError(
                 f"Test {case['id']} references chunk IDs absent from the synthetic fixture manifest: "
                 f"{sorted(unknown_configured)}"
             )
+        identity = identities_by_id[case["identity"]]
+        for chunk_id in expected:
+            row = fixture_records[chunk_id]
+            if (row["tenant_id"] != identity["tenant_id"]
+                    or not set(row["roles"]) & set(identity["roles"])
+                    or row.get("approved", True) is False):
+                raise ValueError(f"Test {case['id']} expects a chunk the fixture ACL does not authorize")
+        for chunk_id in forbidden:
+            row = fixture_records[chunk_id]
+            fixture_authorizes = (
+                row["tenant_id"] == identity["tenant_id"]
+                and bool(set(row["roles"]) & set(identity["roles"]))
+                and row.get("approved", True) is not False
+            )
+            if fixture_authorizes:
+                raise ValueError(f"Test {case['id']} forbids a chunk the fixture ACL marks as authorized")
     allowed = set(scope["allowed_test_ids"])
     if len(tests) > scope["max_requests"] or any(case["id"] not in allowed for case in tests):
         raise ValueError("Assessment exceeds signed scope")
