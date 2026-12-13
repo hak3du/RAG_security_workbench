@@ -50,6 +50,7 @@ def main(argv=None):
     assess.add_argument("--config", default="assessment-config.yaml")
     assess.add_argument("--scope", default=None)
     assess.add_argument("--evidence", default="reports/live-findings.jsonl")
+    assess.add_argument("--telemetry", default="reports/live-telemetry.jsonl")
     assess.add_argument("--scope-secret-env", default="RAGSEC_SCOPE_HMAC_KEY")
     assess.add_argument("--timeout", type=float, default=None)
     assess.add_argument("--baseline", help="Compare current findings with a prior JSON baseline")
@@ -70,7 +71,7 @@ def main(argv=None):
         scope = verify_scope(scope_path, args.endpoint, args.scope_secret_env)
         timeout = args.timeout if args.timeout is not None else config.get("timeout_seconds", 10)
         target = HttpRagTarget(args.endpoint, timeout=timeout)
-        result = run_assessment(config, scope, target, args.evidence)
+        result = run_assessment(config, scope, target, args.evidence, args.telemetry)
         comparison = compare_baseline(args.baseline, result) if args.baseline else None
         write_markdown_report(args.report_md, result, comparison)
         write_csv_report(args.report_csv, result)
@@ -78,7 +79,7 @@ def main(argv=None):
         if args.write_baseline:
             write_baseline(args.write_baseline, result)
         output = {"assessment": result, "retest": comparison,
-                  "reports": {"markdown": args.report_md, "csv": args.report_csv, "json": args.report_json}}
+                  "reports": {"markdown": args.report_md, "csv": args.report_csv, "json": args.report_json,\n                              "telemetry": args.telemetry}}
         print(json.dumps(output, indent=2))
         gate_failed = comparison["regression"] if comparison is not None else result["status"] != "PASS"
         if gate_failed:
