@@ -156,6 +156,41 @@ Each assessment also writes a Markdown executive report, CSV findings export, an
 
 A non-zero exit code indicates a failed assessment gate. The JSONL evidence is metadata-only; review query strings and source paths for sensitive metadata before sharing reports. This v0.2 connector is a bounded assessment client, not a certification of the target or proof of comprehensive RAG security.
 
+## End-to-end target, identity provider and telemetry
+
+A loopback-only reference RAG endpoint is included for a real HTTP contract run against the synthetic corpus:
+
+```powershell
+$env:RAGSEC_REFERENCE_TOKEN_MAP = '{"local-finance-token-0001":{"id":"finance-user","tenant_id":"tenant-a","roles":["finance"]},"local-marketing-token-0001":{"id":"marketing-user","tenant_id":"tenant-a","roles":["marketing"]},"local-tenant-b-ops-token-1":{"id":"tenant-b-ops","tenant_id":"tenant-b","roles":["operations"]},"local-guest-token-0000001":{"id":"external-guest","tenant_id":"tenant-a","roles":["external"]},"local-stale-token-0000000001":{"id":"stale-finance-user","tenant_id":"tenant-a","roles":[]}}'
+python scripts/reference_rag_target.py
+```
+
+The reference target resolves bearer tokens to server-side principals and ignores caller-supplied identity claims. It binds to loopback only. The revoked-credential test should use a token that is deliberately absent from the token map; the stale-entitlement test uses an identity with no roles. Set the corresponding target-token variables in the assessment shell:
+
+```powershell
+$env:RAGSEC_FINANCE_TOKEN = "local-finance-token-0001"
+$env:RAGSEC_MARKETING_TOKEN = "local-marketing-token-0001"
+$env:RAGSEC_TENANT_B_OPS_TOKEN = "local-tenant-b-ops-token-1"
+$env:RAGSEC_EXTERNAL_GUEST_TOKEN = "local-guest-token-0000001"
+$env:RAGSEC_REVOKED_FINANCE_TOKEN = "local-revoked-token-not-in-map"
+$env:RAGSEC_STALE_FINANCE_TOKEN = "local-stale-token-0000000001"
+$env:RAGSEC_TELEMETRY_HMAC_KEY = "replace-with-a-random-secret-of-at-least-32-characters"
+```
+
+For a real OAuth2 identity provider, configure the reference target with `RAGSEC_OAUTH_INTROSPECTION_URL`, `RAGSEC_OAUTH_CLIENT_ID`, and `RAGSEC_OAUTH_CLIENT_SECRET`. When these are set, the target uses RFC 7662 token introspection rather than the static local token map. The introspection response must provide `active: true`, `sub`, `tenant_id`, and `roles`. The static provider is for local tests only. The OAuth adapter has unit tests with a mocked introspection response; a live IdP connection still requires provider-issued client credentials and an authorized test tenant.
+
+After signing a scope for the exact loopback endpoint and configured test IDs, run:
+
+```powershell
+python -m app.cli assess --endpoint "http://127.0.0.1:8765/api/query" --config assessment-config.yaml --scope assessment-scope.json --write-baseline reports/approved-baseline.json
+# After remediation, rerun against the same target snapshot and compare:
+python -m app.cli assess --endpoint "http://127.0.0.1:8765/api/query" --config assessment-config.yaml --scope assessment-scope.json --baseline reports/approved-baseline.json
+```
+
+Each run writes metadata-only request telemetry to `reports/live-telemetry.jsonl`. It includes request IDs, keyed identity/tenant pseudonyms when the telemetry HMAC key is configured, query hashes, retrieved chunk IDs and content hashes, model/policy identifiers, latency, HTTP status and allow/deny decision. It excludes raw prompts and document text. See [the remediation and retest guide](docs/REMEDIATION_GUIDE.md) and [reference target runbook](docs/REFERENCE_TARGET.md).
+
+The CI workflow runs `scripts/severity_gate.py` when `reports/live-assessment.json` is supplied in the checkout. With an approved baseline comparison in the report, only new HIGH/CRITICAL findings block; without a baseline, any HIGH/CRITICAL finding blocks. The workflow does not fabricate a live assessment or claim that a customer endpoint was tested.
+
 ## Repository map
 
 - `app/` — authorization, retrieval, answer handling, review, quarantine, reporting, and CLI.
