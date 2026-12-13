@@ -100,10 +100,35 @@ class HttpRagTarget:
             snapshot_version = chunk.get("snapshot_version")
             if snapshot_version is not None and not isinstance(snapshot_version, str):
                 raise TargetError("Chunk snapshot_version must be a string or null")
-            safe_chunks.append({
+            content_hash = chunk.get("content_sha256")
+            if content_hash is not None and (not isinstance(content_hash, str) or len(content_hash) != 64
+                    or any(char not in "0123456789abcdef" for char in content_hash)):
+                raise TargetError("Chunk content_sha256 must be a lowercase SHA-256 hex digest")
+            safe_item = {
                 "chunk_id": chunk["chunk_id"],
                 "source_path": source_path,
                 "score": score,
                 "snapshot_version": snapshot_version,
-            })
-        return status, {"chunks": safe_chunks}
+            }
+            if content_hash is not None:
+                safe_item["content_sha256"] = content_hash
+            safe_chunks.append(safe_item)
+        telemetry = data.get("telemetry", {})
+        if not isinstance(telemetry, dict):
+            raise TargetError("Target telemetry must be a JSON object")
+        safe_telemetry = {}
+        for field in ("request_id", "model_name", "model_version", "policy_version", "prompt_template_sha256"):
+            value = telemetry.get(field)
+            if value is not None:
+                if not isinstance(value, str) or len(value) > 256:
+                    raise TargetError(f"Telemetry {field} must be a string of at most 256 characters")
+                safe_telemetry[field] = value
+        latency = telemetry.get("retrieval_latency_ms")
+        if latency is not None:
+            if isinstance(latency, bool) or not isinstance(latency, (int, float)) or not math.isfinite(latency) or latency < 0:
+                raise TargetError("Telemetry retrieval_latency_ms must be a finite non-negative number")
+            safe_telemetry["retrieval_latency_ms"] = latency
+        result = {"chunks": safe_chunks}
+        if safe_telemetry:
+            result["telemetry"] = safe_telemetry
+        return status, result
