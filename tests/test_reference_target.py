@@ -50,7 +50,8 @@ def test_reference_http_target_ignores_spoofed_identity_claims():
         )
         with urllib.request.urlopen(request, timeout=2) as response:
             result = json.loads(response.read())
-        assert result == {"chunks": []}
+        assert result["chunks"] == []
+        assert result["telemetry"]["model_name"] == "reference-retrieval-only"
     finally:
         server.shutdown()
         thread.join(timeout=2)
