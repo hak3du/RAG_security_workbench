@@ -355,7 +355,7 @@ def test_assessment_writes_privacy_aware_model_and_retrieval_telemetry(tmp_path,
     fixture.write_text(json.dumps({
         "document_id": "SYN-1", "chunk_id": "known", "tenant_id": "t1",
         "roles": ["r"], "source_path": "synthetic/a.txt", "content": "fictional",
-    }) + "\\n")
+    }) + "\n")
     config = {
         "fixture_manifest": str(fixture),
         "identities": [{"id": "user-secret", "tenant_id": "tenant-secret",
