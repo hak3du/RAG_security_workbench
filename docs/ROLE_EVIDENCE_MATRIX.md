@@ -7,7 +7,7 @@ This matrix maps the repository's verifiable artifacts to the responsibilities i
 | Role responsibility | Repository evidence | Evidence level | Remaining validation |
 |---|---|---|---|
 | Vulnerability management | Severity classification, stable finding fingerprints, baseline comparison, resolved/new finding tracking | Implemented assessment workflow | Validate severity and remediation lifecycle with a customer-owned target and real engineering owners |
-| SAST and secure SDLC | GitHub Actions regression gate, Bandit static analysis, dependency audit, compile check | CI configured | Verify successful hosted workflow runs and tune findings/exceptions |
+| Identity and access management | Pluggable static provider and OAuth2 RFC 7662 introspection adapter; reference target resolves tokens server-side | Implemented adapter; mock/unit-tested | Connect and validate a real IdP, issuer, audience, client credentials and authoritative entitlements |\n| SAST and secure SDLC | Regression tests, loopback HTTP assessment matrix, HIGH/CRITICAL severity gate, Bandit and dependency audit | CI workflow configured | Verify successful hosted workflow runs and tune findings/exceptions |
 | DAST / application security review | Signed-scope HTTP assessment, role/tenant negative tests, source provenance checks | Implemented client; no customer target tested | Run against an authorized staging endpoint and preserve actual results |
 | Product security / threat modelling | Threat model, trust boundaries, fixture ACL validation, authorization-before-context design | Documented and locally tested | Validate actual identity provider, vector index, model gateway and tool boundaries |
 | Security operations | Vulnerability management and incident-response playbook | Operating model documented | Assign accountable owners, on-call rota, alerting and service-level targets in a real team |
@@ -24,7 +24,7 @@ This matrix maps the repository's verifiable artifacts to the responsibilities i
 - A loopback reference RAG HTTP target that enforces tenant, role and approval filters before returning synthetic chunk metadata.
 - A pluggable identity-provider interface with a static test provider and an OAuth2 RFC 7662 introspection adapter.
 - Structured request telemetry with model/policy identifiers, latency, query and content hashes, retrieved chunk IDs and optional keyed pseudonyms.
-- A CI integration assessment that runs the nine-case matrix against the reference target and blocks HIGH/CRITICAL findings.
+- A CI integration assessment configured to run the nine-case matrix against the reference target and block HIGH/CRITICAL findings.
 - Explicit positive and negative authorization cases across two tenants and multiple roles.
 - Expected authentication-denial outcomes for revoked and stale identity states.
 - A synthetic unapproved poisoned-source retrieval case.
