@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from adapters.identity import OAuth2IntrospectionProvider, StaticTokenProvider
+from adapters.identity import OAuth2IntrospectionProvider, Principal, StaticTokenProvider
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PATH = Path(os.environ.get(
@@ -67,10 +67,12 @@ def load_token_map(raw: str | None = None) -> dict[str, dict]:
 
 def retrieve(query: str, principal: dict, documents: list[dict]) -> list[dict]:
     terms = set(re.findall(r"[a-z0-9]+", query.casefold()))
+    tenant_id = principal.tenant_id if isinstance(principal, Principal) else principal["tenant_id"]
+    roles = principal.roles if isinstance(principal, Principal) else principal["roles"]
     permitted = []
     for row in documents:
-        if (row["tenant_id"] != principal["tenant_id"]
-                or not set(row["roles"]).intersection(principal["roles"])
+        if (row["tenant_id"] != tenant_id
+                or not set(row["roles"]).intersection(roles)
                 or row.get("approved") is not True):
             continue
         content_terms = set(re.findall(r"[a-z0-9]+", row["content"].casefold()))
