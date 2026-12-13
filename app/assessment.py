@@ -358,6 +358,8 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str, teleme
             if not isinstance(telemetry, dict):
                 raise ValueError(f"Target returned invalid telemetry for test {case['id']}")
             telemetry_key = os.environ.get("RAGSEC_TELEMETRY_HMAC_KEY", "").encode("utf-8")
+            if telemetry_key and len(telemetry_key) < 32:
+                raise ValueError("RAGSEC_TELEMETRY_HMAC_KEY must contain at least 32 characters")
             def pseudonym(value: str) -> str | None:
                 return hmac.new(telemetry_key, value.encode("utf-8"), hashlib.sha256).hexdigest() if telemetry_key else None
             telemetry_record = {
