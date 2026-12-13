@@ -240,7 +240,20 @@ def write_json_report(path: str, result: dict, comparison: dict | None = None) -
 
 def write_markdown_report(path: str, result: dict, comparison: dict | None = None) -> None:
     summary = summarize_result(result)
+    high_critical = summary["findings_by_severity"]["HIGH"] + summary["findings_by_severity"]["CRITICAL"]
+    executive = (
+        f"Configured assessment cases completed with status **{result['status']}**: "
+        f"{summary['tests_passed']} passed and {summary['tests_failed']} failed. "
+        f"{high_critical} HIGH/CRITICAL finding(s) were observed."
+        if result["failed_tests"] else
+        f"All {summary['tests_passed']} configured assessment cases passed. "
+        "No findings were raised by the configured test matrix."
+    )
     lines = ["# RAG Security Assessment Report", "",
+             "## Executive Summary", "", executive,
+             "This conclusion applies only to the signed scope, configured identities, test cases and target snapshot. "
+             "It is not a certification or a statement that untested controls are secure.",
+             "", "## Assessment Metrics", "",
              f"- **Status:** {result['status']}",
              f"- **Tests executed:** {result['tests_run']}",
              f"- **Evidence records:** {result['evidence_records']}",
