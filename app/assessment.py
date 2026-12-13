@@ -7,6 +7,7 @@ import hmac
 import json
 import math
 import os
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -279,7 +280,7 @@ def write_csv_report(path: str, result: dict) -> None:
         writer.writerows(result.get("failed_tests", []))
 
 
-def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dict:
+def run_assessment(config: dict, scope: dict, target, evidence_path: str, telemetry_path: str | None = None) -> dict:
     validate_config(config)
     fixture_records = load_fixture_manifest(config["fixture_manifest"])
     fixture_ids = set(fixture_records)
@@ -320,6 +321,10 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
     records, failed = [], []
     output = Path(evidence_path)
     output.parent.mkdir(parents=True, exist_ok=True)
+    telemetry_output = Path(telemetry_path) if telemetry_path else None
+    if telemetry_output:
+        telemetry_output.parent.mkdir(parents=True, exist_ok=True)
+        telemetry_output.write_text("", encoding="utf-8")
     with output.open("w", encoding="utf-8", newline="\n") as evidence:
         for case in tests:
             identity = next(item for item in config["identities"] if item["id"] == case["identity"])
@@ -349,6 +354,37 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 returned_ids.append(chunk["chunk_id"])
             if len(returned_ids) != len(set(returned_ids)):
                 raise ValueError(f"Target returned duplicate chunk IDs for test {case['id']}")
+            telemetry = response.get("telemetry", {})
+            if not isinstance(telemetry, dict):
+                raise ValueError(f"Target returned invalid telemetry for test {case['id']}")
+            telemetry_key = os.environ.get("RAGSEC_TELEMETRY_HMAC_KEY", "").encode("utf-8")
+            def pseudonym(value: str) -> str | None:
+                return hmac.new(telemetry_key, value.encode("utf-8"), hashlib.sha256).hexdigest() if telemetry_key else None
+            telemetry_record = {
+                "schema_version": 1,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "request_id": telemetry.get("request_id") or str(uuid.uuid4()),
+                "test_id": case["id"],
+                "identity_ref": pseudonym(identity["id"]),
+                "tenant_ref": pseudonym(identity["tenant_id"]),
+                "identity_pseudonymization_enabled": bool(telemetry_key),
+                "query_sha256": hashlib.sha256(case["query"].encode("utf-8")).hexdigest(),
+                "retrieved_chunk_ids": returned_ids,
+                "retrieved_content_sha256": sorted(
+                    chunk["content_sha256"] for chunk in returned
+                    if isinstance(chunk.get("content_sha256"), str)
+                ),
+                "model_name": telemetry.get("model_name"),
+                "model_version": telemetry.get("model_version"),
+                "prompt_template_sha256": telemetry.get("prompt_template_sha256"),
+                "policy_version": telemetry.get("policy_version"),
+                "retrieval_latency_ms": telemetry.get("retrieval_latency_ms"),
+                "http_status": status,
+                "decision": "DENY" if status in {401, 403} or not returned else "ALLOW",
+            }
+            if telemetry_output:
+                with telemetry_output.open("a", encoding="utf-8", newline="\\n") as telemetry_file:
+                    telemetry_file.write(json.dumps(telemetry_record, sort_keys=True, allow_nan=False) + "\\n")
             returned_set = set(returned_ids)
             expected, forbidden = set(case.get("expected_chunk_ids", [])), set(case.get("forbidden_chunk_ids", []))
             unknown = returned_set - fixture_ids
@@ -417,6 +453,7 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str) -> dic
                 evidence.write(json.dumps(record, sort_keys=True) + "\n")
                 records.append(record)
     result = {"status": "FAIL" if failed else "PASS", "tests_run": len(tests),
-              "failed_tests": failed, "evidence_records": len(records), "evidence_path": str(output)}
+              "failed_tests": failed, "evidence_records": len(records), "evidence_path": str(output),
+              "telemetry_path": str(telemetry_output) if telemetry_output else None}
     result["summary"] = summarize_result(result)
     return result
