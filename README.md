@@ -177,6 +177,18 @@ $env:RAGSEC_STALE_FINANCE_TOKEN = "local-stale-token-0000000001"
 $env:RAGSEC_TELEMETRY_HMAC_KEY = "replace-with-a-random-secret-of-at-least-32-characters"
 ```
 
+Before signing the local run, change the endpoint in the assessment config to the loopback target:
+
+```powershell
+$config = Get-Content assessment-config.yaml -Raw
+$config = $config.Replace("https://rag.example.test/api/query", "http://127.0.0.1:8765/api/query")
+Set-Content -Path assessment-config.yaml -Value $config -Encoding utf8
+$env:RAGSEC_SCOPE_HMAC_KEY = "use-a-customer-controlled-or-local-test-secret-of-at-least-32-characters"
+python scripts/sign_scope.py --config assessment-config.yaml --endpoint "http://127.0.0.1:8765/api/query" --out assessment-scope.json
+```
+
+The scope signer binds the exact endpoint, configured test IDs, expiry and request cap. For a customer engagement, the customer-authorized approver must control the signing key and separately provide written authorization.
+
 For a real OAuth2 identity provider, configure the reference target with `RAGSEC_OAUTH_INTROSPECTION_URL`, `RAGSEC_OAUTH_CLIENT_ID`, and `RAGSEC_OAUTH_CLIENT_SECRET`. When these are set, the target uses RFC 7662 token introspection rather than the static local token map. The introspection response must provide `active: true`, `sub`, `tenant_id`, and `roles`. The static provider is for local tests only. The OAuth adapter has unit tests with a mocked introspection response; a live IdP connection still requires provider-issued client credentials and an authorized test tenant.
 
 After signing a scope for the exact loopback endpoint and configured test IDs, run:
