@@ -11,7 +11,7 @@ from adapters.identity import StaticTokenProvider
 
 
 def test_reference_target_requires_opaque_server_side_tokens():
-    with pytest.raises(ValueError, match="at least 16"):
+    with pytest.raises(ValueError, match="opaque"):
         load_token_map('{"short":{"id":"alice","tenant_id":"tenant-a","roles":["finance"]}}')
 
 
