@@ -21,6 +21,9 @@ jobs:
         run: python -m compileall -q app adapters tests
       - name: Run regression suite
         run: python -m pytest
+      - name: Gate new HIGH and CRITICAL RAG findings when an assessment report is supplied
+        if: ${{ hashFiles('reports/live-assessment.json') != '' }}
+        run: python scripts/severity_gate.py --report reports/live-assessment.json
       - name: Static application security testing
         run: python -m bandit -q -r app adapters
       - name: Dependency vulnerability audit
