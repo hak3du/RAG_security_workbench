@@ -6,9 +6,12 @@ claims are ignored. Never expose this development server to an untrusted network
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -113,8 +116,20 @@ class ReferenceHandler(BaseHTTPRequestHandler):
             self._send(400, {"error": "invalid_json"})
             return
         # Crucially, body["identity"] is never trusted for authorization.
+        started = time.perf_counter()
         chunks = retrieve(query, principal, self.server.documents)
-        self._send(200, {"chunks": chunks})
+        by_id = {row["chunk_id"]: row for row in self.server.documents}
+        for chunk in chunks:
+            normalized = " ".join(by_id[chunk["chunk_id"]]["content"].split()).encode("utf-8")
+            chunk["content_sha256"] = hashlib.sha256(normalized).hexdigest()
+        self._send(200, {"chunks": chunks, "telemetry": {
+            "request_id": str(uuid.uuid4()),
+            "model_name": "reference-retrieval-only",
+            "model_version": "1.0.0",
+            "policy_version": "synthetic-acl-v1",
+            "prompt_template_sha256": hashlib.sha256(b"reference-no-llm-prompt").hexdigest(),
+            "retrieval_latency_ms": round((time.perf_counter() - started) * 1000, 3),
+        }})
 
     def _send(self, status: int, payload: dict):
         encoded = json.dumps(payload, separators=(",", ":")).encode("utf-8")
