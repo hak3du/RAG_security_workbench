@@ -7,6 +7,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from scripts.reference_rag_target import ReferenceHandler, load_documents, load_token_map, retrieve
+from adapters.identity import StaticTokenProvider
 
 
 def test_reference_target_requires_opaque_server_side_tokens():
@@ -31,9 +32,9 @@ def test_reference_retrieval_enforces_tenant_role_and_approval():
 def test_reference_http_target_ignores_spoofed_identity_claims():
     server = ThreadingHTTPServer(("127.0.0.1", 0), ReferenceHandler)
     server.documents = load_documents()
-    server.token_map = {
+    server.identity_provider = StaticTokenProvider({
         "A" * 32: {"id": "tenant-b-ops", "tenant_id": "tenant-b", "roles": ["operations"]}
-    }
+    })
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
