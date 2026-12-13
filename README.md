@@ -189,7 +189,7 @@ python -m app.cli assess --endpoint "http://127.0.0.1:8765/api/query" --config a
 
 Each run writes metadata-only request telemetry to `reports/live-telemetry.jsonl`. It includes request IDs, keyed identity/tenant pseudonyms when the telemetry HMAC key is configured, query hashes, retrieved chunk IDs and content hashes, model/policy identifiers, latency, HTTP status and allow/deny decision. It excludes raw prompts and document text. See [the remediation and retest guide](docs/REMEDIATION_GUIDE.md) and [reference target runbook](docs/REFERENCE_TARGET.md).
 
-The CI workflow runs `scripts/severity_gate.py` when `reports/live-assessment.json` is supplied in the checkout. With an approved baseline comparison in the report, only new HIGH/CRITICAL findings block; without a baseline, any HIGH/CRITICAL finding blocks. The workflow does not fabricate a live assessment or claim that a customer endpoint was tested.
+The CI workflow starts the loopback reference target, executes the nine-case HTTP assessment, and runs `scripts/severity_gate.py` against the resulting report. The gate blocks HIGH/CRITICAL findings; a customer retest report can also be evaluated with its approved baseline comparison. This is a CI integration assessment against synthetic fixtures, not a customer endpoint test.
 
 ## Repository map
 
