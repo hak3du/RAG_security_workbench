@@ -11,7 +11,7 @@ This matrix maps the repository's verifiable artifacts to the responsibilities i
 | DAST / application security review | Signed-scope HTTP assessment, role/tenant negative tests, source provenance checks | Implemented client; no customer target tested | Run against an authorized staging endpoint and preserve actual results |
 | Product security / threat modelling | Threat model, trust boundaries, fixture ACL validation, authorization-before-context design | Documented and locally tested | Validate actual identity provider, vector index, model gateway and tool boundaries |
 | Security operations | Vulnerability management and incident-response playbook | Operating model documented | Assign accountable owners, on-call rota, alerting and service-level targets in a real team |
-| Detection engineering | RAG detection catalogue with signals, telemetry, severity and triage logic | Detection specifications documented | Implement production telemetry, correlation, alert delivery and false-positive measurement |
+| Detection engineering | RAG detection catalogue plus structured JSONL request telemetry (request IDs, model/policy versions, latency, chunk IDs/content hashes, keyed identity pseudonyms) | Implemented metadata telemetry on the assessment path | Connect target-side events across API, IdP, vector store and model gateway; validate retention, alert delivery and false-positive rates |
 | Incident response | RAG-specific preserve/scope/contain/eradicate/recover/learn workflow | Playbook documented | Exercise a tabletop or live incident simulation with the operating team |
 | Security metrics | Passed/failed tests, findings by severity, baseline regressions and machine-readable JSON report | Implemented report metrics | Connect to a durable reporting system and define denominators/time windows |
 | Build-versus-buy decisions | Tool-selection decision record in security operations playbook | Decision framework documented | Complete a real tool evaluation with cost, integration and operational data |
@@ -20,7 +20,11 @@ This matrix maps the repository's verifiable artifacts to the responsibilities i
 
 ## What is genuinely demonstrated
 
-- A live HTTP assessment client with per-identity bearer credentials, bounded requests, redirect refusal, response-size limits, metadata minimization and exact signed-scope binding.
+- A scoped HTTP assessment client with per-identity bearer credentials, bounded requests, redirect refusal, response-size limits, metadata minimization and exact signed-scope binding.
+- A loopback reference RAG HTTP target that enforces tenant, role and approval filters before returning synthetic chunk metadata.
+- A pluggable identity-provider interface with a static test provider and an OAuth2 RFC 7662 introspection adapter.
+- Structured request telemetry with model/policy identifiers, latency, query and content hashes, retrieved chunk IDs and optional keyed pseudonyms.
+- A CI integration assessment that runs the nine-case matrix against the reference target and blocks HIGH/CRITICAL findings.
 - Explicit positive and negative authorization cases across two tenants and multiple roles.
 - Expected authentication-denial outcomes for revoked and stale identity states.
 - A synthetic unapproved poisoned-source retrieval case.
