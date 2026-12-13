@@ -347,3 +347,45 @@ def test_repository_nine_case_matrix_passes_against_contract_fixture(tmp_path):
     assert result["tests_run"] == 9
     assert result["summary"]["tests_passed"] == 9
     assert result["summary"]["tests_failed"] == 0
+
+
+def test_assessment_writes_privacy_aware_model_and_retrieval_telemetry(tmp_path, monkeypatch):
+    from app.assessment import run_assessment
+    fixture = tmp_path / "docs.jsonl"
+    fixture.write_text(json.dumps({
+        "document_id": "SYN-1", "chunk_id": "known", "tenant_id": "t1",
+        "roles": ["r"], "source_path": "synthetic/a.txt", "content": "fictional",
+    }) + "\\n")
+    config = {
+        "fixture_manifest": str(fixture),
+        "identities": [{"id": "user-secret", "tenant_id": "tenant-secret",
+                        "roles": ["r"], "auth_env": "TOKEN"}],
+        "tests": [{"id": "allow-test", "identity": "user-secret",
+                   "query": "private query", "expected_chunk_ids": ["known"]}],
+    }
+    class FakeTarget:
+        def query(self, query, identity, auth_env):
+            return 200, {
+                "chunks": [{"chunk_id": "known", "source_path": "synthetic/a.txt",
+                            "score": 0.9, "snapshot_version": "v1",
+                            "content_sha256": "a" * 64}],
+                "telemetry": {"request_id": "req-123", "model_name": "test-model",
+                              "model_version": "2.1", "policy_version": "acl-v3",
+                              "prompt_template_sha256": "b" * 64,
+                              "retrieval_latency_ms": 12.5},
+            }
+    monkeypatch.setenv("RAGSEC_TELEMETRY_HMAC_KEY", "h" * 40)
+    telemetry_path = tmp_path / "telemetry.jsonl"
+    run_assessment(config, {"allowed_test_ids": ["allow-test"], "max_requests": 1},
+                   FakeTarget(), str(tmp_path / "evidence.jsonl"), str(telemetry_path))
+    event = json.loads(telemetry_path.read_text().strip())
+    assert event["request_id"] == "req-123"
+    assert event["model_version"] == "2.1"
+    assert event["retrieval_latency_ms"] == 12.5
+    assert event["retrieved_content_sha256"] == ["a" * 64]
+    assert event["identity_ref"] and event["tenant_ref"]
+    assert event["query_sha256"] == hashlib.sha256(b"private query").hexdigest()
+    serialized = json.dumps(event)
+    assert "private query" not in serialized
+    assert "user-secret" not in serialized
+    assert "tenant-secret" not in serialized
