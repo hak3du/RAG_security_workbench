@@ -182,7 +182,7 @@ Before signing the local run, change the endpoint in the assessment config to th
 ```powershell
 $config = Get-Content assessment-config.yaml -Raw
 $config = $config.Replace("https://rag.example.test/api/query", "http://127.0.0.1:8765/api/query")
-Set-Content -Path assessment-config.yaml -Value $config -Encoding utf8
+[System.IO.File]::WriteAllText((Resolve-Path assessment-config.yaml), $config, [System.Text.UTF8Encoding]::new($false))
 $env:RAGSEC_SCOPE_HMAC_KEY = "use-a-customer-controlled-or-local-test-secret-of-at-least-32-characters"
 python scripts/sign_scope.py --config assessment-config.yaml --endpoint "http://127.0.0.1:8765/api/query" --out assessment-scope.json
 ```
