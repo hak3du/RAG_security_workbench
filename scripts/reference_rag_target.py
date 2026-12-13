@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+from adapters.identity import OAuth2IntrospectionProvider, StaticTokenProvider
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_PATH = Path(os.environ.get(
     "RAGSEC_REFERENCE_FIXTURES", ROOT / "fixtures/live-assessment/documents.jsonl"
@@ -93,7 +95,7 @@ class ReferenceHandler(BaseHTTPRequestHandler):
         if not token.startswith("Bearer "):
             self._send(401, {"error": "unauthorized"})
             return
-        principal = self.server.token_map.get(token[7:])
+        principal = self.server.identity_provider.authenticate(token[7:])
         if principal is None:
             self._send(401, {"error": "unauthorized"})
             return
@@ -133,7 +135,10 @@ def build_server(host: str = "127.0.0.1", port: int = 8765):
         raise ValueError("Reference target binds to loopback only")
     server = ThreadingHTTPServer((host, port), ReferenceHandler)
     server.documents = load_documents()
-    server.token_map = load_token_map()
+    if os.environ.get("RAGSEC_OAUTH_INTROSPECTION_URL"):
+        server.identity_provider = OAuth2IntrospectionProvider.from_environment()
+    else:
+        server.identity_provider = StaticTokenProvider(load_token_map())
     return server
 
 
