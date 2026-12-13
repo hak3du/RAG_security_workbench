@@ -3,7 +3,7 @@ if (-not (Test-Path '.venv')) { py -3 -m venv .venv }
 $Python = '.\.venv\Scripts\python.exe'
 & $Python -m pip install --upgrade pip
 & $Python -m pip install -r requirements-dev.txt
-& $Python -m compileall -q app adapters tests
+& $Python -m compileall -q app adapters tests scripts
 if ($LASTEXITCODE -ne 0) { throw 'Python compilation failed.' }
 & $Python -m pytest
 if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed; workbench not started.' }
