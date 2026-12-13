@@ -383,8 +383,8 @@ def run_assessment(config: dict, scope: dict, target, evidence_path: str, teleme
                 "decision": "DENY" if status in {401, 403} or not returned else "ALLOW",
             }
             if telemetry_output:
-                with telemetry_output.open("a", encoding="utf-8", newline="\\n") as telemetry_file:
-                    telemetry_file.write(json.dumps(telemetry_record, sort_keys=True, allow_nan=False) + "\\n")
+                with telemetry_output.open("a", encoding="utf-8", newline="\n") as telemetry_file:
+                    telemetry_file.write(json.dumps(telemetry_record, sort_keys=True, allow_nan=False) + "\n")
             returned_set = set(returned_ids)
             expected, forbidden = set(case.get("expected_chunk_ids", [])), set(case.get("forbidden_chunk_ids", []))
             unknown = returned_set - fixture_ids
