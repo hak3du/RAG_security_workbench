@@ -79,7 +79,8 @@ def main(argv=None):
         if args.write_baseline:
             write_baseline(args.write_baseline, result)
         output = {"assessment": result, "retest": comparison,
-                  "reports": {"markdown": args.report_md, "csv": args.report_csv, "json": args.report_json,\n                              "telemetry": args.telemetry}}
+                  "reports": {"markdown": args.report_md, "csv": args.report_csv, "json": args.report_json,
+                              "telemetry": args.telemetry}}
         print(json.dumps(output, indent=2))
         gate_failed = comparison["regression"] if comparison is not None else result["status"] != "PASS"
         if gate_failed:
