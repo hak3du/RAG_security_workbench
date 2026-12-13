@@ -389,3 +389,22 @@ def test_assessment_writes_privacy_aware_model_and_retrieval_telemetry(tmp_path,
     assert "private query" not in serialized
     assert "user-secret" not in serialized
     assert "tenant-secret" not in serialized
+
+
+def test_markdown_report_contains_executive_summary_and_retest_outcomes(tmp_path):
+    from app.assessment import write_markdown_report
+    path = tmp_path / "executive-report.md"
+    result = {
+        "status": "PASS", "tests_run": 2, "evidence_records": 2,
+        "failed_tests": [],
+    }
+    comparison = {
+        "baseline_findings": 2, "current_findings": 0,
+        "new_findings": [], "resolved_findings": [{"test_id": "old"}],
+        "regression": False,
+    }
+    write_markdown_report(str(path), result, comparison)
+    report = path.read_text()
+    assert "## Executive Summary" in report
+    assert "All 2 configured assessment cases passed" in report
+    assert "Resolved findings: 1" in report
