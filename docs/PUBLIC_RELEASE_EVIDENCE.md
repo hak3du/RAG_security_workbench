@@ -1,8 +1,8 @@
 # Public release evidence ledger
 
 **Project:** RAG Security Workbench  
-**Release candidate:** `e8b3d0f` (current branch head at publication)  
-**Branch:** `operation-offer/release-1-assessment-demo`  
+**Published release:** `a29e513` (squash merge to `main`)  
+**Publication:** Pull request [#1](https://github.com/hak3du/RAG_security_workbench/pull/1), merged 2026-12-14  
 **Recorded:** 2026-12-14  
 **Validation environment:** Windows PowerShell, Python 3.13.7
 
@@ -34,7 +34,7 @@ These results apply to the repository's fictional fixtures and loopback referenc
 - Latest inspected push run: [49291812880](https://github.com/hak3du/RAG_security_workbench/actions/runs/49291812880) — failure.
 - Latest inspected pull-request run: [49291822308](https://github.com/hak3du/RAG_security_workbench/actions/runs/49291822308) — failure.
 - Both latest jobs returned a completed failure with `steps: null`; the step endpoint returned an empty list, and the job-log endpoint returned `BlobNotFound`.
-- These runs were for commit `b59988a`. Later changes at the current branch head `e8b3d0f` correct documentation command examples and align the Unix bootstrap's explicit severity gate. No successful hosted run is available for the current head.
+- These runs were for commit `b59988a`. Later changes corrected documentation command examples, aligned the Unix bootstrap's explicit severity gate, refreshed this ledger, and were merged to `main` as `a29e513`. No successful hosted run is available for the merge commit.
 
 The available run metadata does not establish the root cause. It does not show that Python tests, Bandit, pip-audit, or any workflow step actually ran. No hosted test, SAST, dependency-audit, or evidence-artifact result is claimed. The hosted workflow must complete with inspectable step results before the hosted CI gate can be marked green.
 
