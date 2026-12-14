@@ -144,7 +144,7 @@ Trusted authentication, authoritative entitlement synchronization, concurrent/di
 Run the complete pipeline, or execute the isolated demonstration:
 
 ```bash
-python scripts/demo_attack_to_fix.py
+python -m scripts.demo_attack_to_fix
 ```
 
 The demonstration must reproduce the required cross-tenant, cross-role, and unapproved-source findings against the deliberately vulnerable loopback target. It then runs the same nine-case matrix against the hardened target and requires a clean result.
