@@ -1,23 +1,25 @@
 # RAG Security Workbench
 
-**An evidence-led security review harness for retrieval-augmented generation (RAG) systems.**
+**An evidence-led security assessment workbench for retrieval-augmented generation (RAG) applications.**
 
-This project examines a critical RAG security boundary: which documents are allowed to enter a user's model context, and what evidence exists when a source is suspicious or removed from service?
+This project tests whether a RAG query endpoint returns only the document chunks an authenticated user is entitled to retrieve. It combines a scoped HTTP assessment client, per-identity credentials, expected/forbidden retrieval assertions, metadata-minimized evidence, severity gates, and remediation retesting.
 
-It provides a locally reproducible assessment of document-level authorization, tenant isolation, fail-closed retrieval, source triage, quarantine, provenance, and audit events. The dataset is fictional; the controls are exercised by executable tests rather than presented as claims about a live customer environment.
+The repository also includes a local policy-review harness for document authorization, source triage, quarantine, provenance, and audit events. Fictional fixtures and a loopback reference target make the security workflow reproducible without accessing customer data.
 
-> **Scope:** This is a local security review harness, not a production RAG service, real identity provider, vector database, external LLM integration, or comprehensive prompt-injection detector. Its offline answer adapter is deterministic.
+> **Scope:** This is an assessment workbench and synthetic reference implementation, not a production RAG service or certification. The reference target uses deterministic lexical retrieval; a production vector database, external LLM, live customer identity provider, and customer deployment are not represented as completed integrations.
 
 ## What it demonstrates
 
 | Security concern | Implemented control | Evidence in this repository |
 |---|---|---|
-| Cross-tenant disclosure | Tenant boundary enforced during authorization | Regression test for cross-tenant isolation |
-| Restricted information in model context | Classification policy checked before context reaches the adapter | Test verifies restricted document IDs do not reach the adapter |
-| Unapproved sources | Approval gate and reviewer triage | Test verifies unapproved content is flagged and not retrieved |
-| Suspicious source handling | Quarantine excludes a source; restore is an explicit audited action | Quarantine/restore regression test |
-| Retrieval traceability | Source document ID and version accompany permitted results | Retrieval provenance test |
-| Missing identity | Authorization fails closed when principal is absent | Missing-principal regression test |
+| Cross-tenant and cross-role disclosure | Signed-scope HTTP tests with expected/forbidden chunk assertions | Nine-case assessment matrix and vulnerable-to-hardened demonstration |
+| Caller-supplied identity spoofing | Reference target resolves bearer credentials to server-side principals | HTTP regression with negative and positive controls |
+| Revoked and stale entitlements | Expected authentication-denial and empty-entitlement cases | Dedicated assessment cases |
+| Unapproved or poisoned source retrieval | Source approval checks and explicit forbidden chunk assertions | Synthetic adversarial fixture and attack-to-fix report |
+| Provenance substitution | Returned source metadata checked against the fixture manifest | Provenance assessment case |
+| Evidence privacy | Metadata, identifiers and hashes recorded without returned document text | JSONL evidence and telemetry tests |
+| Remediation verification | Stable finding fingerprints and baseline comparison | Retest comparison and severity gate |
+| Source review and quarantine | Quarantine excludes a source; restore is an explicit audited action | Quarantine/restore regression tests |
 
 The key design principle is **authorize before context construction**. A downstream model should never be relied upon to repair an access-control decision that should have been enforced by the retrieval layer.
 
