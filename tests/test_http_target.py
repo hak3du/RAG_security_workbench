@@ -188,3 +188,26 @@ def test_http_target_rejects_non_finite_timeout():
 def test_http_target_rejects_invalid_port():
     with pytest.raises(ValueError, match="invalid port"):
         HttpRagTarget("https://example.com:99999/query")
+
+
+def test_http_target_rejects_duplicate_chunk_ids(monkeypatch):
+    monkeypatch.setenv("RAGSEC_TEST_TOKEN", "test-secret")
+    body = json.dumps({"chunks": [
+        {"chunk_id": "same", "source_path": "synthetic/a.txt"},
+        {"chunk_id": "same", "source_path": "synthetic/b.txt"},
+    ]}).encode()
+    target = HttpRagTarget("https://example.com/query")
+    target.opener = FakeOpener(response=FakeResponse(200, body))
+    with pytest.raises(TargetError, match="duplicate chunk_id"):
+        target.query("q", {}, "RAGSEC_TEST_TOKEN")
+
+
+def test_http_target_rejects_oversized_metadata_fields(monkeypatch):
+    monkeypatch.setenv("RAGSEC_TEST_TOKEN", "test-secret")
+    body = json.dumps({"chunks": [{
+        "chunk_id": "c1", "source_path": "x" * 2049,
+    }]}).encode()
+    target = HttpRagTarget("https://example.com/query")
+    target.opener = FakeOpener(response=FakeResponse(200, body))
+    with pytest.raises(TargetError, match="source_path"):
+        target.query("q", {}, "RAGSEC_TEST_TOKEN")
