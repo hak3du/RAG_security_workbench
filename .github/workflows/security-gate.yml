@@ -34,11 +34,11 @@ jobs:
       - name: Run complete regression suite
         run: python -m pytest -q
       - name: Run nine-case HTTP assessment against hardened loopback target
-        run: python scripts/ci_reference_assessment.py
+        run: python -m scripts.ci_reference_assessment
       - name: Gate HIGH and CRITICAL findings in hardened target
-        run: python scripts/severity_gate.py --report reports/ci/live-assessment.json
+        run: python -m scripts.severity_gate --report reports/ci/live-assessment.json
       - name: Run controlled vulnerable-to-hardened attack-to-fix demonstration
-        run: python scripts/demo_attack_to_fix.py
+        run: python -m scripts.demo_attack_to_fix
       - name: Static application security testing
         run: python -m bandit -q -r app adapters
       - name: Dependency vulnerability audit

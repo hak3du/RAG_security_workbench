@@ -27,8 +27,8 @@ Write-Host "Runtime: $(& $python --version)"
 Invoke-Gate "Install / synchronize project dependencies" @("-m", "pip", "install", "-e", ".[test]", "-r", "requirements-dev.txt")
 Invoke-Gate "Python compilation" @("-m", "compileall", "-q", "app", "adapters", "tests", "scripts")
 Invoke-Gate "Complete automated regression suite" @("-m", "pytest", "-q")
-Invoke-Gate "Nine-case hardened HTTP assessment and severity gate" @("scripts/ci_reference_assessment.py")
-Invoke-Gate "Vulnerable-to-hardened attack-to-fix demonstration" @("scripts/demo_attack_to_fix.py")
+Invoke-Gate "Nine-case hardened HTTP assessment and severity gate" @("-m", "scripts.ci_reference_assessment")
+Invoke-Gate "Vulnerable-to-hardened attack-to-fix demonstration" @("-m", "scripts.demo_attack_to_fix")
 Invoke-Gate "Static application security testing (Bandit)" @("-m", "bandit", "-q", "-r", "app", "adapters")
 Invoke-Gate "Dependency vulnerability audit (pip-audit)" @("-m", "pip_audit", "-r", "requirements-dev.txt")
 
