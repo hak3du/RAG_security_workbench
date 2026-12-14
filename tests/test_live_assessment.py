@@ -358,7 +358,7 @@ def test_assessment_writes_privacy_aware_model_and_retrieval_telemetry(tmp_path,
     }) + "\n")
     config = {
         "fixture_manifest": str(fixture),
-        "identities": [{"id": "user-secret", "tenant_id": "tenant-secret",
+        "identities": [{"id": "user-secret", "tenant_id": "t1",
                         "roles": ["r"], "auth_env": "TOKEN"}],
         "tests": [{"id": "allow-test", "identity": "user-secret",
                    "query": "private query", "expected_chunk_ids": ["known"]}],
