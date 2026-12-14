@@ -58,7 +58,20 @@ Requirements: Python 3.10+.
 bash bootstrap.sh
 ```
 
-The bootstrap scripts install the test and security-analysis dependencies, compile the application, run the regression suite, execute Bandit and audit dependencies, and proceed to the demo only if every gate succeeds.
+The bootstrap scripts run the canonical release pipeline: install project and test dependencies, compile all Python modules, execute the complete regression suite, run the nine-case hardened HTTP assessment and severity gate, execute the vulnerable-to-hardened attack-to-fix demonstration, run Bandit, and audit dependencies. The pipeline stops at the first failed gate. Generated assessment evidence is written under reports/ci/ and reports/demo/.
+
+
+## Release validation and reviewer evidence
+
+The shortest complete validation path is one command:
+
+```powershell
+.\bootstrap.ps1
+```
+
+This delegates to the canonical release runner at `scripts/verify-release.ps1`. The same pipeline is configured in the GitHub Actions security gate. Review the [recruiter-facing engineering brief](docs/RECRUITER_BRIEF.md), [role-to-evidence matrix](docs/ROLE_EVIDENCE_MATRIX.md), [threat model](docs/THREAT_MODEL.md), and [reviewer guide](docs/REVIEWER_GUIDE.md).
+
+The attack-to-fix run creates a consolidated before/after report at `reports/demo/attack-to-fix-summary.md` and machine-readable comparison at `reports/demo/attack-to-fix-summary.json`. It only reports success when the required synthetic vulnerabilities are detected before the fix and absent after the fix.
 
 ## Run the review workflow
 
@@ -82,7 +95,7 @@ python -m app.cli restore NW-POL-001 --reviewer reviewer-1 --reason "review comp
 python -m app.cli report --out reports/security-review.json
 ```
 
-Run the **attack-to-fix demonstration**:
+Run the **attack-to-fix demonstration** independently:
 
 ```powershell
 python scripts/demo_attack_to_fix.py
