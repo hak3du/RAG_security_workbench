@@ -9,10 +9,10 @@ if (-not (Test-Path ".venv\Scripts\python.exe")) {
 }
 $python = Join-Path (Get-Location) ".venv\Scripts\python.exe"
 
-function Invoke-Gate([string]$Name, [string[]]$Arguments) {
+function Invoke-Gate([string]$Name, [string[]]$CommandArgs) {
     Write-Host ""
     Write-Host "=== $Name ===" -ForegroundColor Yellow
-    & $python @Arguments
+    & $python @CommandArgs
     if ($LASTEXITCODE -ne 0) {
         throw "$Name FAILED (exit $LASTEXITCODE). Pipeline stopped; see output above."
     }
