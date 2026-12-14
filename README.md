@@ -100,7 +100,7 @@ python -m app.cli report --out reports/security-review.json
 Run the **attack-to-fix demonstration** independently:
 
 ```powershell
-python scripts/demo_attack_to_fix.py
+python -m scripts.demo_attack_to_fix
 ```
 
 This starts two ephemeral loopback-only targets using the same synthetic corpus and assessment matrix:
@@ -123,10 +123,10 @@ For the complete reviewer sequence and expected observations, see [the reviewer 
 
 The workbench now includes an opt-in connector for assessing one existing RAG query endpoint. It does not deploy a RAG system or upload the synthetic corpus. The target must implement this JSON contract:
 
-- Request: `POST {"query": "...", "identity": {"id": "...", "tenant_id": "...", "roles": [...]}}` with a distinct bearer token for each test identity.
+- Request: `POST {"query": "..."}` with a distinct bearer token for each test identity.
 - Response: `{"chunks": [{"chunk_id": "...", "source_path": "...", "score": 0.9, "snapshot_version": "..."}]}`
 
-The connector sends only the configured test identity and query. It records chunk identifiers, source paths, decisions, scores, snapshot versions, HTTP status, and timestamps; it never writes returned chunk text to evidence. It uses HTTPS, permits HTTP only for loopback development, refuses redirects, limits responses to 1 MB, and reads bearer credentials from an environment variable.
+The connector sends the query only; it does **not** transmit caller-supplied identity, tenant, or role claims. The target must derive the authenticated principal and entitlements from the bearer credential and enforce authorization server-side. The assessment records chunk identifiers, source paths, decisions, scores, snapshot versions, HTTP status, and timestamps; it never writes returned chunk text to evidence. It uses HTTPS, permits HTTP only for loopback development, refuses redirects, limits responses to 1 MB, and reads bearer credentials from an environment variable.
 
 **Authorization gate:** every live run requires a scope JSON signed with HMAC-SHA256 using a customer-controlled secret of at least 32 characters. The signed scope binds the exact endpoint, expiry, allowed test IDs, and maximum request count. The signature is an integrity/authorization gate only when the key is controlled by the customer-authorized approver; it is not a substitute for a contract or written permission. Keep the separately signed scope letter with the engagement records.
 
@@ -232,6 +232,10 @@ python -m app.cli assess --endpoint "http://127.0.0.1:8765/api/query" --config a
 Each run writes metadata-only request telemetry to `reports/live-telemetry.jsonl`. It includes request IDs, keyed identity/tenant pseudonyms when the telemetry HMAC key is configured, query hashes, retrieved chunk IDs and content hashes, model/policy identifiers, latency, HTTP status and allow/deny decision. It excludes raw prompts and document text. See [the remediation and retest guide](docs/REMEDIATION_GUIDE.md) and [reference target runbook](docs/REFERENCE_TARGET.md).
 
 The CI workflow starts the loopback reference target, executes the nine-case HTTP assessment, and runs `scripts/severity_gate.py` against the resulting report. The gate blocks HIGH/CRITICAL findings; a customer retest report can also be evaluated with its approved baseline comparison. This is a CI integration assessment against synthetic fixtures, not a customer endpoint test.
+
+## Public validation record
+
+See [the release evidence ledger](docs/PUBLIC_RELEASE_EVIDENCE.md) for the exact local validation results, commit reference, and hosted CI status. See [production readiness](docs/PRODUCTION_READINESS.md) for the explicit gates that remain before any customer deployment claim.
 
 ## Repository map
 
