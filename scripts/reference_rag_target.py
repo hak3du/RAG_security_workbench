@@ -61,7 +61,7 @@ def load_token_map(raw: str | None = None) -> dict[str, dict]:
                 or not isinstance(principal.get("tenant_id"), str)
                 or not isinstance(principal.get("roles"), list)
                 or not all(isinstance(role, str) for role in principal["roles"])):
-            raise ValueError("Each token must map to a principal with id, tenant_id and roles")
+            raise ValueError("Each opaque token must map to a principal with id, tenant_id and roles")
     return mapping
 
 
@@ -140,7 +140,7 @@ class ReferenceHandler(BaseHTTPRequestHandler):
             return
         # Crucially, body["identity"] is never trusted for authorization.
         started = time.perf_counter()
-        if self.server.vulnerable_mode:
+        if getattr(self.server, "vulnerable_mode", False):
             chunks = retrieve_vulnerable(query, self.server.documents)
         else:
             chunks = retrieve(query, principal, self.server.documents)
