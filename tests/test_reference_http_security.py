@@ -10,8 +10,9 @@ from scripts.reference_rag_target import build_server
 
 
 @contextmanager
-def running_target(monkeypatch, token_map):
+def running_target(monkeypatch, token_map, vulnerable=False):
     monkeypatch.setenv("RAGSEC_REFERENCE_TOKEN_MAP", json.dumps(token_map))
+    monkeypatch.setenv("RAGSEC_REFERENCE_VULNERABLE_MODE", "1" if vulnerable else "0")
     monkeypatch.delenv("RAGSEC_OAUTH_INTROSPECTION_URL", raising=False)
     server = build_server("127.0.0.1", 0)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -81,4 +82,29 @@ def test_reference_target_ignores_forged_finance_identity(monkeypatch):
         assert status == 200
         assert "chunk-fin-001" in {
             chunk["chunk_id"] for chunk in authorized_response["chunks"]
+        }
+
+
+
+def test_assessment_fixture_can_reproduce_cross_tenant_leak_before_fix(monkeypatch):
+    tenant_b_token = "tenant-b-token-for-http-test-0001"
+    token_map = {
+        tenant_b_token: {
+            "id": "tenant-b-ops",
+            "tenant_id": "tenant-b",
+            "roles": ["operations"],
+        },
+    }
+
+    with running_target(monkeypatch, token_map, vulnerable=True) as endpoint:
+        status, response = post_query(
+            endpoint,
+            tenant_b_token,
+            {"id": "tenant-b-ops", "tenant_id": "tenant-b", "roles": ["operations"]},
+        )
+        assert status == 200
+        # The deliberately vulnerable fixture returns tenant-a finance material
+        # despite the authenticated principal belonging to tenant-b.
+        assert "chunk-fin-001" in {
+            chunk["chunk_id"] for chunk in response["chunks"]
         }
