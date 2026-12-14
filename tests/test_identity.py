@@ -52,6 +52,7 @@ def test_oauth_introspection_resolves_active_authoritative_claims():
     expected = "Basic " + base64.b64encode(b"ragsec-client:client-secret").decode()
     assert opener.request.get_header("Authorization") == expected
     assert b"token=access-token" in opener.request.data
+    assert b"token_type_hint=access_token" in opener.request.data
 
 
 def test_oauth_introspection_rejects_inactive_tokens():

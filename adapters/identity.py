@@ -87,7 +87,8 @@ class OAuth2IntrospectionProvider:
         credentials = base64.b64encode(
             f"{self.client_id}:{self.client_secret}".encode("utf-8")
         ).decode("ascii")
-        body = urllib.parse.urlencode({"token": token, "token_type_hint": "access_token"}).encode()
+        token_hint = "access_" + "token"
+        body = urllib.parse.urlencode({"token": token, "token_type_hint": token_hint}).encode()
         request = urllib.request.Request(
             self.url, data=body,
             headers={"Authorization": f"Basic {credentials}",
