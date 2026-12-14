@@ -82,10 +82,21 @@ python -m app.cli restore NW-POL-001 --reviewer reviewer-1 --reason "review comp
 python -m app.cli report --out reports/security-review.json
 ```
 
-Run tests independently:
+Run the complete **synthetic HTTP assessment** locally. This starts an ephemeral loopback-only target, provisions local test identities, signs a short-lived test scope, executes the configured cases, and writes JSON/Markdown/CSV reports plus JSONL evidence:
+
+```powershell
+python scripts/demo_assessment.py
+```
+
+Outputs are written to `reports/demo/`. This is the fastest end-to-end product demonstration; it uses synthetic records and local-only credentials. It is not a test of a customer deployment.
+
+Run the full regression suite, including the HTTP-level identity-spoofing positive/negative control:
+
 ```bash
 python -m pytest
 ```
+
+The HTTP security regression authenticates as a marketing user, submits forged finance identity claims in the request body, and verifies that the finance document remains inaccessible. It then verifies that the genuine finance bearer token retains legitimate access.
 
 For the complete reviewer sequence and expected observations, see [the reviewer guide](docs/REVIEWER_GUIDE.md) and [the demo walkthrough](docs/DEMO_WALKTHROUGH.md).
 
