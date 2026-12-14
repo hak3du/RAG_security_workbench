@@ -1,6 +1,6 @@
 """HTTP adapter for an explicitly scoped RAG assessment target.
 
-Target contract: POST JSON {"query": str, "identity": {"id", "tenant_id", "roles"}}
+Target contract: POST JSON {"query": str}. The target MUST derive identity and authorization context from the bearer token; caller-supplied identity claims are never transmitted.
 Response contract: JSON {"chunks": [{"chunk_id": str, "source_path": str,
 "score": number|null, "snapshot_version": str|null}]}
 No response body content is persisted or returned by this adapter.
@@ -45,7 +45,11 @@ class HttpRagTarget:
         self.opener = urllib.request.build_opener(_NoRedirect)
 
     def query(self, query: str, identity: dict, auth_env: str | None = None) -> tuple[int, dict]:
-        payload = json.dumps({"query": query, "identity": identity}).encode("utf-8")
+        # Never transmit caller-supplied identity claims. The target must derive
+        # subject, tenant and roles from the authenticated bearer token.
+        if not isinstance(identity, dict):
+            raise TargetError("Assessment identity metadata must be an object")
+        payload = json.dumps({"query": query}).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         credential_env = auth_env or self.default_auth_env
         token = os.environ.get(credential_env, "") if credential_env else ""

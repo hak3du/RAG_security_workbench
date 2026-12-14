@@ -70,7 +70,8 @@ def test_http_target_sends_bearer_token_and_discards_chunk_text(monkeypatch):
     }]}
     assert opener.request.get_header("Authorization") == "Bearer test-secret"
     sent = json.loads(opener.request.data.decode())
-    assert sent["identity"]["id"] == "u"
+    assert sent == {"query": "safe query"}
+    assert "identity" not in sent
     assert "text" not in response["chunks"][0]
 
 
@@ -146,7 +147,8 @@ def test_http_target_end_to_end_against_loopback_rag_contract(monkeypatch):
         }, "RAGSEC_INTEGRATION_TOKEN")
         assert status == 200
         assert received["authorization"] == "Bearer loopback-test-token"
-        assert received["payload"]["identity"]["tenant_id"] == "tenant-a"
+        assert received["payload"] == {"query": "synthetic access test"}
+        assert "identity" not in received["payload"]
         assert response["chunks"][0]["chunk_id"] == "chunk-demo"
         assert "text" not in response["chunks"][0]
     finally:
