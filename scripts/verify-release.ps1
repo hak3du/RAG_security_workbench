@@ -21,7 +21,8 @@ $steps = @(
 foreach ($step in $steps) {
     Write-Host ""
     Write-Host "=== $($step.Name) ===" -ForegroundColor Yellow
-    & $python @($step.Args)
+    $pythonArgs = $step.Args
+    & $python @pythonArgs
     if ($LASTEXITCODE -ne 0) {
         throw "$($step.Name) FAILED (exit $LASTEXITCODE). See output above; later stages were not run."
     }
