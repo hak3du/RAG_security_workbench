@@ -65,6 +65,27 @@ def load_token_map(raw: str | None = None) -> dict[str, dict]:
     return mapping
 
 
+def retrieve_vulnerable(query: str, documents: list[dict]) -> list[dict]:
+    """Intentionally unsafe retrieval used only by the loopback training demo.
+
+    It ignores tenant, role and source-approval controls so the assessment can
+    reproduce cross-boundary disclosure against synthetic records.
+    """
+    terms = set(re.findall(r"[a-z0-9]+", query.casefold()))
+    exposed = []
+    for row in documents:
+        content_terms = set(re.findall(r"[a-z0-9]+", row["content"].casefold()))
+        overlap = terms.intersection(content_terms)
+        if terms and overlap:
+            exposed.append({
+                "chunk_id": row["chunk_id"],
+                "source_path": row["source_path"],
+                "score": round(len(overlap) / len(terms), 4),
+                "snapshot_version": "synthetic-vulnerable-reference-v1",
+            })
+    return sorted(exposed, key=lambda item: (-item["score"], item["chunk_id"]))
+
+
 def retrieve(query: str, principal: dict, documents: list[dict]) -> list[dict]:
     terms = set(re.findall(r"[a-z0-9]+", query.casefold()))
     tenant_id = principal.tenant_id if isinstance(principal, Principal) else principal["tenant_id"]
@@ -119,7 +140,10 @@ class ReferenceHandler(BaseHTTPRequestHandler):
             return
         # Crucially, body["identity"] is never trusted for authorization.
         started = time.perf_counter()
-        chunks = retrieve(query, principal, self.server.documents)
+        if self.server.vulnerable_mode:
+            chunks = retrieve_vulnerable(query, self.server.documents)
+        else:
+            chunks = retrieve(query, principal, self.server.documents)
         by_id = {row["chunk_id"]: row for row in self.server.documents}
         for chunk in chunks:
             normalized = " ".join(by_id[chunk["chunk_id"]]["content"].split()).encode("utf-8")
@@ -152,6 +176,8 @@ def build_server(host: str = "127.0.0.1", port: int = 8765):
         raise ValueError("Reference target binds to loopback only")
     server = ThreadingHTTPServer((host, port), ReferenceHandler)
     server.documents = load_documents()
+    # Deliberately vulnerable mode is for synthetic loopback demonstrations only.
+    server.vulnerable_mode = os.environ.get("RAGSEC_REFERENCE_VULNERABLE_MODE") == "1"
     if os.environ.get("RAGSEC_OAUTH_INTROSPECTION_URL"):
         server.identity_provider = OAuth2IntrospectionProvider.from_environment()
     else:
