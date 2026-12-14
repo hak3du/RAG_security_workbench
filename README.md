@@ -192,7 +192,7 @@ A loopback-only reference RAG endpoint is included for a real HTTP contract run 
 
 ```powershell
 $env:RAGSEC_REFERENCE_TOKEN_MAP = '{"local-finance-token-0001":{"id":"finance-user","tenant_id":"tenant-a","roles":["finance"]},"local-marketing-token-0001":{"id":"marketing-user","tenant_id":"tenant-a","roles":["marketing"]},"local-tenant-b-ops-token-1":{"id":"tenant-b-ops","tenant_id":"tenant-b","roles":["operations"]},"local-guest-token-0000001":{"id":"external-guest","tenant_id":"tenant-a","roles":["external"]},"local-stale-token-0000000001":{"id":"stale-finance-user","tenant_id":"tenant-a","roles":[]}}'
-python scripts/reference_rag_target.py
+python -m scripts.reference_rag_target
 ```
 
 The reference target resolves bearer tokens to server-side principals and ignores caller-supplied identity claims. It binds to loopback only. The revoked-credential test should use a token that is deliberately absent from the token map; the stale-entitlement test uses an identity with no roles. Set the corresponding target-token variables in the assessment shell:
@@ -214,7 +214,7 @@ $config = Get-Content assessment-config.yaml -Raw
 $config = $config.Replace("https://rag.example.test/api/query", "http://127.0.0.1:8765/api/query")
 [System.IO.File]::WriteAllText((Resolve-Path assessment-config.yaml), $config, [System.Text.UTF8Encoding]::new($false))
 $env:RAGSEC_SCOPE_HMAC_KEY = "use-a-customer-controlled-or-local-test-secret-of-at-least-32-characters"
-python scripts/sign_scope.py --config assessment-config.yaml --endpoint "http://127.0.0.1:8765/api/query" --out assessment-scope.json
+python -m scripts.sign_scope --config assessment-config.yaml --endpoint "http://127.0.0.1:8765/api/query" --out assessment-scope.json
 ```
 
 The scope signer binds the exact endpoint, configured test IDs, expiry and request cap. For a customer engagement, the customer-authorized approver must control the signing key and separately provide written authorization.
