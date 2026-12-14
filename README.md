@@ -82,13 +82,17 @@ python -m app.cli restore NW-POL-001 --reviewer reviewer-1 --reason "review comp
 python -m app.cli report --out reports/security-review.json
 ```
 
-Run the complete **synthetic HTTP assessment** locally. This starts an ephemeral loopback-only target, provisions local test identities, signs a short-lived test scope, executes the configured cases, and writes JSON/Markdown/CSV reports plus JSONL evidence:
+Run the **attack-to-fix demonstration**:
 
 ```powershell
-python scripts/demo_assessment.py
+python scripts/demo_attack_to_fix.py
 ```
 
-Outputs are written to `reports/demo/`. This is the fastest end-to-end product demonstration; it uses synthetic records and local-only credentials. It is not a test of a customer deployment.
+This starts two ephemeral loopback-only targets using the same synthetic corpus and assessment matrix:
+1. An intentionally vulnerable target that ignores tenant, role and source-approval controls. The assessment must detect the unauthorized retrieval.
+2. A hardened target that enforces those controls. The same assessment must pass, including authorized positive controls.
+
+The script writes separate JSON/Markdown/CSV reports and JSONL evidence to `reports/demo/vulnerable/` and `reports/demo/hardened/`. The deliberately vulnerable mode is restricted to the loopback training target; never expose it to a network. This demonstrates a controlled synthetic failure and fix, not a customer deployment assessment.
 
 Run the full regression suite, including the HTTP-level identity-spoofing positive/negative control:
 
