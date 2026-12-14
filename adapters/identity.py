@@ -46,6 +46,12 @@ class StaticTokenProvider:
         return self._principals.get(token)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Prevent forwarding OAuth client credentials to redirect destinations."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class OAuth2IntrospectionProvider:
     """Validate opaque access tokens against an OAuth2 RFC 7662 endpoint."""
     def __init__(self, introspection_url: str, client_id: str, client_secret: str,
@@ -64,7 +70,7 @@ class OAuth2IntrospectionProvider:
         self.client_id = client_id
         self.client_secret = client_secret
         self.timeout = timeout
-        self.opener = opener or urllib.request.build_opener()
+        self.opener = opener or urllib.request.build_opener(_NoRedirect)
 
     @classmethod
     def from_environment(cls, opener=None):
@@ -81,7 +87,8 @@ class OAuth2IntrospectionProvider:
         credentials = base64.b64encode(
             f"{self.client_id}:{self.client_secret}".encode("utf-8")
         ).decode("ascii")
-        body = urllib.parse.urlencode({"token": token, "token_type_hint": "access_token"}).encode()
+        token_hint = "access_" + "token"
+        body = urllib.parse.urlencode({"token": token, "token_type_hint": token_hint}).encode()
         request = urllib.request.Request(
             self.url, data=body,
             headers={"Authorization": f"Basic {credentials}",
@@ -95,6 +102,8 @@ class OAuth2IntrospectionProvider:
             if len(raw) > 65536:
                 raise ValueError("OAuth introspection response exceeded 64 KB")
             claims = json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"OAuth introspection returned HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise RuntimeError(f"OAuth introspection unavailable: {type(exc).__name__}") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:

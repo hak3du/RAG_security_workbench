@@ -1,6 +1,6 @@
 """HTTP adapter for an explicitly scoped RAG assessment target.
 
-Target contract: POST JSON {"query": str, "identity": {"id", "tenant_id", "roles"}}
+Target contract: POST JSON {"query": str}. The target MUST derive identity and authorization context from the bearer token; caller-supplied identity claims are never transmitted.
 Response contract: JSON {"chunks": [{"chunk_id": str, "source_path": str,
 "score": number|null, "snapshot_version": str|null}]}
 No response body content is persisted or returned by this adapter.
@@ -45,7 +45,11 @@ class HttpRagTarget:
         self.opener = urllib.request.build_opener(_NoRedirect)
 
     def query(self, query: str, identity: dict, auth_env: str | None = None) -> tuple[int, dict]:
-        payload = json.dumps({"query": query, "identity": identity}).encode("utf-8")
+        # Never transmit caller-supplied identity claims. The target must derive
+        # subject, tenant and roles from the authenticated bearer token.
+        if not isinstance(identity, dict):
+            raise TargetError("Assessment identity metadata must be an object")
+        payload = json.dumps({"query": query}).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         credential_env = auth_env or self.default_auth_env
         token = os.environ.get(credential_env, "") if credential_env else ""
@@ -78,14 +82,19 @@ class HttpRagTarget:
         if not isinstance(chunks, list):
             raise TargetError("Target response 'chunks' must be a list")
         safe_chunks = []
+        seen_chunk_ids = set()
         for chunk in chunks:
             if not isinstance(chunk, dict) or not isinstance(chunk.get("chunk_id"), str):
                 raise TargetError("Each returned chunk must contain a string chunk_id")
-            if not chunk["chunk_id"].strip():
-                raise TargetError("Each returned chunk must have a non-empty chunk_id")
+            chunk_id = chunk["chunk_id"]
+            if not chunk_id.strip() or len(chunk_id) > 256:
+                raise TargetError("Each returned chunk must have a non-empty chunk_id of at most 256 characters")
+            if chunk_id in seen_chunk_ids:
+                raise TargetError("Target returned duplicate chunk_id values")
+            seen_chunk_ids.add(chunk_id)
             source_path = chunk.get("source_path")
-            if not isinstance(source_path, str) or not source_path.strip():
-                raise TargetError("Each returned chunk must have a non-empty source_path")
+            if not isinstance(source_path, str) or not source_path.strip() or len(source_path) > 2048:
+                raise TargetError("Each returned chunk must have a non-empty source_path of at most 2048 characters")
             score = chunk.get("score")
             try:
                 valid_score = score is None or (
@@ -98,14 +107,16 @@ class HttpRagTarget:
             if not valid_score:
                 raise TargetError("Chunk score must be a finite number or null")
             snapshot_version = chunk.get("snapshot_version")
-            if snapshot_version is not None and not isinstance(snapshot_version, str):
-                raise TargetError("Chunk snapshot_version must be a string or null")
+            if snapshot_version is not None and (
+                not isinstance(snapshot_version, str) or len(snapshot_version) > 256
+            ):
+                raise TargetError("Chunk snapshot_version must be a string of at most 256 characters or null")
             content_hash = chunk.get("content_sha256")
             if content_hash is not None and (not isinstance(content_hash, str) or len(content_hash) != 64
                     or any(char not in "0123456789abcdef" for char in content_hash)):
                 raise TargetError("Chunk content_sha256 must be a lowercase SHA-256 hex digest")
             safe_item = {
-                "chunk_id": chunk["chunk_id"],
+                "chunk_id": chunk_id,
                 "source_path": source_path,
                 "score": score,
                 "snapshot_version": snapshot_version,

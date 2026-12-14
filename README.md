@@ -1,23 +1,25 @@
 # RAG Security Workbench
 
-**An evidence-led security review harness for retrieval-augmented generation (RAG) systems.**
+**An evidence-led security assessment workbench for retrieval-augmented generation (RAG) applications.**
 
-This project examines a critical RAG security boundary: which documents are allowed to enter a user's model context, and what evidence exists when a source is suspicious or removed from service?
+This project tests whether a RAG query endpoint returns only the document chunks an authenticated user is entitled to retrieve. It combines a scoped HTTP assessment client, per-identity credentials, expected/forbidden retrieval assertions, metadata-minimized evidence, severity gates, and remediation retesting.
 
-It provides a locally reproducible assessment of document-level authorization, tenant isolation, fail-closed retrieval, source triage, quarantine, provenance, and audit events. The dataset is fictional; the controls are exercised by executable tests rather than presented as claims about a live customer environment.
+The repository also includes a local policy-review harness for document authorization, source triage, quarantine, provenance, and audit events. Fictional fixtures and a loopback reference target make the security workflow reproducible without accessing customer data.
 
-> **Scope:** This is a local security review harness, not a production RAG service, real identity provider, vector database, external LLM integration, or comprehensive prompt-injection detector. Its offline answer adapter is deterministic.
+> **Scope:** This is an assessment workbench and synthetic reference implementation, not a production RAG service or certification. The reference target uses deterministic lexical retrieval; a production vector database, external LLM, live customer identity provider, and customer deployment are not represented as completed integrations.
 
 ## What it demonstrates
 
 | Security concern | Implemented control | Evidence in this repository |
 |---|---|---|
-| Cross-tenant disclosure | Tenant boundary enforced during authorization | Regression test for cross-tenant isolation |
-| Restricted information in model context | Classification policy checked before context reaches the adapter | Test verifies restricted document IDs do not reach the adapter |
-| Unapproved sources | Approval gate and reviewer triage | Test verifies unapproved content is flagged and not retrieved |
-| Suspicious source handling | Quarantine excludes a source; restore is an explicit audited action | Quarantine/restore regression test |
-| Retrieval traceability | Source document ID and version accompany permitted results | Retrieval provenance test |
-| Missing identity | Authorization fails closed when principal is absent | Missing-principal regression test |
+| Cross-tenant and cross-role disclosure | Signed-scope HTTP tests with expected/forbidden chunk assertions | Nine-case assessment matrix and vulnerable-to-hardened demonstration |
+| Caller-supplied identity spoofing | Reference target resolves bearer credentials to server-side principals | HTTP regression with negative and positive controls |
+| Revoked and stale entitlements | Expected authentication-denial and empty-entitlement cases | Dedicated assessment cases |
+| Unapproved or poisoned source retrieval | Source approval checks and explicit forbidden chunk assertions | Synthetic adversarial fixture and attack-to-fix report |
+| Provenance substitution | Returned source metadata checked against the fixture manifest | Provenance assessment case |
+| Evidence privacy | Metadata, identifiers and hashes recorded without returned document text | JSONL evidence and telemetry tests |
+| Remediation verification | Stable finding fingerprints and baseline comparison | Retest comparison and severity gate |
+| Source review and quarantine | Quarantine excludes a source; restore is an explicit audited action | Quarantine/restore regression tests |
 
 The key design principle is **authorize before context construction**. A downstream model should never be relied upon to repair an access-control decision that should have been enforced by the retrieval layer.
 
@@ -58,7 +60,20 @@ Requirements: Python 3.10+.
 bash bootstrap.sh
 ```
 
-The bootstrap scripts install the test and security-analysis dependencies, compile the application, run the regression suite, execute Bandit and audit dependencies, and proceed to the demo only if every gate succeeds.
+The bootstrap scripts run the canonical release pipeline: install project and test dependencies, compile all Python modules, execute the complete regression suite, run the nine-case hardened HTTP assessment and severity gate, execute the vulnerable-to-hardened attack-to-fix demonstration, run Bandit, and audit dependencies. The pipeline stops at the first failed gate. Generated assessment evidence is written under reports/ci/ and reports/demo/.
+
+
+## Release validation and reviewer evidence
+
+The shortest complete validation path is one command:
+
+```powershell
+.\bootstrap.ps1
+```
+
+This delegates to the canonical release runner at `scripts/verify-release.ps1`. The same pipeline is configured in the GitHub Actions security gate. Review the [recruiter-facing engineering brief](docs/RECRUITER_BRIEF.md), [role-to-evidence matrix](docs/ROLE_EVIDENCE_MATRIX.md), [threat model](docs/THREAT_MODEL.md), and [reviewer guide](docs/REVIEWER_GUIDE.md).
+
+The attack-to-fix run creates a consolidated before/after report at `reports/demo/attack-to-fix-summary.md` and machine-readable comparison at `reports/demo/attack-to-fix-summary.json`. It only reports success when the required synthetic vulnerabilities are detected before the fix and absent after the fix.
 
 ## Run the review workflow
 
@@ -82,10 +97,25 @@ python -m app.cli restore NW-POL-001 --reviewer reviewer-1 --reason "review comp
 python -m app.cli report --out reports/security-review.json
 ```
 
-Run tests independently:
+Run the **attack-to-fix demonstration** independently:
+
+```powershell
+python -m scripts.demo_attack_to_fix
+```
+
+This starts two ephemeral loopback-only targets using the same synthetic corpus and assessment matrix:
+1. An intentionally vulnerable target that ignores tenant, role and source-approval controls. The assessment must detect the unauthorized retrieval.
+2. A hardened target that enforces those controls. The same assessment must pass, including authorized positive controls.
+
+The script writes separate JSON/Markdown/CSV reports and JSONL evidence to `reports/demo/vulnerable/` and `reports/demo/hardened/`. The deliberately vulnerable mode is restricted to the loopback training target; never expose it to a network. This demonstrates a controlled synthetic failure and fix, not a customer deployment assessment.
+
+Run the full regression suite, including the HTTP-level identity-spoofing positive/negative control:
+
 ```bash
 python -m pytest
 ```
+
+The HTTP security regression authenticates as a marketing user, submits forged finance identity claims in the request body, and verifies that the finance document remains inaccessible. It then verifies that the genuine finance bearer token retains legitimate access.
 
 For the complete reviewer sequence and expected observations, see [the reviewer guide](docs/REVIEWER_GUIDE.md) and [the demo walkthrough](docs/DEMO_WALKTHROUGH.md).
 
@@ -93,10 +123,10 @@ For the complete reviewer sequence and expected observations, see [the reviewer 
 
 The workbench now includes an opt-in connector for assessing one existing RAG query endpoint. It does not deploy a RAG system or upload the synthetic corpus. The target must implement this JSON contract:
 
-- Request: `POST {"query": "...", "identity": {"id": "...", "tenant_id": "...", "roles": [...]}}` with a distinct bearer token for each test identity.
+- Request: `POST {"query": "..."}` with a distinct bearer token for each test identity.
 - Response: `{"chunks": [{"chunk_id": "...", "source_path": "...", "score": 0.9, "snapshot_version": "..."}]}`
 
-The connector sends only the configured test identity and query. It records chunk identifiers, source paths, decisions, scores, snapshot versions, HTTP status, and timestamps; it never writes returned chunk text to evidence. It uses HTTPS, permits HTTP only for loopback development, refuses redirects, limits responses to 1 MB, and reads bearer credentials from an environment variable.
+The connector sends the query only; it does **not** transmit caller-supplied identity, tenant, or role claims. The target must derive the authenticated principal and entitlements from the bearer credential and enforce authorization server-side. The assessment records chunk identifiers, source paths, decisions, scores, snapshot versions, HTTP status, and timestamps; it never writes returned chunk text to evidence. It uses HTTPS, permits HTTP only for loopback development, refuses redirects, limits responses to 1 MB, and reads bearer credentials from an environment variable.
 
 **Authorization gate:** every live run requires a scope JSON signed with HMAC-SHA256 using a customer-controlled secret of at least 32 characters. The signed scope binds the exact endpoint, expiry, allowed test IDs, and maximum request count. The signature is an integrity/authorization gate only when the key is controlled by the customer-authorized approver; it is not a substitute for a contract or written permission. Keep the separately signed scope letter with the engagement records.
 
@@ -162,7 +192,7 @@ A loopback-only reference RAG endpoint is included for a real HTTP contract run 
 
 ```powershell
 $env:RAGSEC_REFERENCE_TOKEN_MAP = '{"local-finance-token-0001":{"id":"finance-user","tenant_id":"tenant-a","roles":["finance"]},"local-marketing-token-0001":{"id":"marketing-user","tenant_id":"tenant-a","roles":["marketing"]},"local-tenant-b-ops-token-1":{"id":"tenant-b-ops","tenant_id":"tenant-b","roles":["operations"]},"local-guest-token-0000001":{"id":"external-guest","tenant_id":"tenant-a","roles":["external"]},"local-stale-token-0000000001":{"id":"stale-finance-user","tenant_id":"tenant-a","roles":[]}}'
-python scripts/reference_rag_target.py
+python -m scripts.reference_rag_target
 ```
 
 The reference target resolves bearer tokens to server-side principals and ignores caller-supplied identity claims. It binds to loopback only. The revoked-credential test should use a token that is deliberately absent from the token map; the stale-entitlement test uses an identity with no roles. Set the corresponding target-token variables in the assessment shell:
@@ -184,7 +214,7 @@ $config = Get-Content assessment-config.yaml -Raw
 $config = $config.Replace("https://rag.example.test/api/query", "http://127.0.0.1:8765/api/query")
 [System.IO.File]::WriteAllText((Resolve-Path assessment-config.yaml), $config, [System.Text.UTF8Encoding]::new($false))
 $env:RAGSEC_SCOPE_HMAC_KEY = "use-a-customer-controlled-or-local-test-secret-of-at-least-32-characters"
-python scripts/sign_scope.py --config assessment-config.yaml --endpoint "http://127.0.0.1:8765/api/query" --out assessment-scope.json
+python -m scripts.sign_scope --config assessment-config.yaml --endpoint "http://127.0.0.1:8765/api/query" --out assessment-scope.json
 ```
 
 The scope signer binds the exact endpoint, configured test IDs, expiry and request cap. For a customer engagement, the customer-authorized approver must control the signing key and separately provide written authorization.
@@ -202,6 +232,10 @@ python -m app.cli assess --endpoint "http://127.0.0.1:8765/api/query" --config a
 Each run writes metadata-only request telemetry to `reports/live-telemetry.jsonl`. It includes request IDs, keyed identity/tenant pseudonyms when the telemetry HMAC key is configured, query hashes, retrieved chunk IDs and content hashes, model/policy identifiers, latency, HTTP status and allow/deny decision. It excludes raw prompts and document text. See [the remediation and retest guide](docs/REMEDIATION_GUIDE.md) and [reference target runbook](docs/REFERENCE_TARGET.md).
 
 The CI workflow starts the loopback reference target, executes the nine-case HTTP assessment, and runs `scripts/severity_gate.py` against the resulting report. The gate blocks HIGH/CRITICAL findings; a customer retest report can also be evaluated with its approved baseline comparison. This is a CI integration assessment against synthetic fixtures, not a customer endpoint test.
+
+## Public validation record
+
+See [the release evidence ledger](docs/PUBLIC_RELEASE_EVIDENCE.md) for the exact local validation results, commit reference, and hosted CI status. See [production readiness](docs/PRODUCTION_READINESS.md) for the explicit gates that remain before any customer deployment claim.
 
 ## Repository map
 

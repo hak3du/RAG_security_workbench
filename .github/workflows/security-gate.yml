@@ -1,31 +1,55 @@
 name: RAG Security Regression Gate
+
 on:
   push:
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ragsec-security-gate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests-and-security:
+    name: Build, test, assess and audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
           cache: pip
       - name: Install project and security tooling
-        run: python -m pip install -e ".[test]" -r requirements-dev.txt
-      - name: Compile application and tests
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]" -r requirements-dev.txt
+      - name: Compile application, adapters, tests and scripts
         run: python -m compileall -q app adapters tests scripts
-      - name: Run regression suite
-        run: python -m pytest
-      - name: Run nine-case HTTP assessment against loopback reference target
-        run: python scripts/ci_reference_assessment.py
-      - name: Gate new HIGH and CRITICAL RAG findings
-        run: python scripts/severity_gate.py --report reports/ci/live-assessment.json
+      - name: Run complete regression suite
+        run: python -m pytest -q
+      - name: Run nine-case HTTP assessment against hardened loopback target
+        run: python -m scripts.ci_reference_assessment
+      - name: Gate HIGH and CRITICAL findings in hardened target
+        run: python -m scripts.severity_gate --report reports/ci/live-assessment.json
+      - name: Run controlled vulnerable-to-hardened attack-to-fix demonstration
+        run: python -m scripts.demo_attack_to_fix
       - name: Static application security testing
         run: python -m bandit -q -r app adapters
       - name: Dependency vulnerability audit
         run: python -m pip_audit -r requirements-dev.txt
+      - name: Upload assessment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rag-security-workbench-assessment-evidence
+          path: |
+            reports/ci/
+            reports/demo/
+          if-no-files-found: warn
+          retention-days: 14

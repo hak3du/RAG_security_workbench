@@ -16,7 +16,7 @@ from scripts.reference_rag_target import build_server
 from scripts.severity_gate import evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORTS = ROOT / "reports" / "ci"
+REPORTS = Path(os.environ.get("RAGSEC_REPORT_DIR", str(ROOT / "reports" / "ci"))).resolve()
 
 
 def main() -> int:

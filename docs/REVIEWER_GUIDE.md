@@ -16,7 +16,7 @@ Requirements: Python 3.10+.
 bash bootstrap.sh
 ```
 
-The bootstrap scripts install the development test dependency, run the regression suite, and run the demo only after tests succeed.
+The Windows and Unix bootstrap scripts invoke the canonical release pipeline. It installs project and test dependencies, compiles the code, runs the full regression suite, executes the nine-case hardened HTTP assessment and severity gate, runs the vulnerable-to-hardened attack-to-fix demonstration, performs Bandit analysis, and audits dependencies. The pipeline stops at the first failed gate.
 
 To run the tests directly:
 ```bash
@@ -137,3 +137,23 @@ Run `python -m pytest` to execute the suite. A passing local test suite demonstr
 ## 9. Production gaps to validate separately
 
 Trusted authentication, authoritative entitlement synchronization, concurrent/distributed index consistency, vector database isolation, real model prompt construction, tool execution, immutable audit storage, key management, encryption at rest, monitoring, and deployment hardening are not implemented here. They must be designed and tested in the target environment.
+
+
+## 10. Inspect the live HTTP attack-to-fix evidence
+
+Run the complete pipeline, or execute the isolated demonstration:
+
+```bash
+python -m scripts.demo_attack_to_fix
+```
+
+The demonstration must reproduce the required cross-tenant, cross-role, and unapproved-source findings against the deliberately vulnerable loopback target. It then runs the same nine-case matrix against the hardened target and requires a clean result.
+
+Inspect:
+- `reports/demo/attack-to-fix-summary.md`
+- `reports/demo/attack-to-fix-summary.json`
+- `reports/demo/vulnerable/live-assessment.md`
+- `reports/demo/hardened/live-assessment.md`
+- The corresponding JSONL evidence files.
+
+The vulnerable phase intentionally returns a failing security assessment. The orchestration script interprets that as successful detection only when the required finding IDs are present. A software exception, missing report, absent finding, or failing hardened phase fails the demonstration.

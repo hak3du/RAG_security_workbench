@@ -52,6 +52,7 @@ def test_oauth_introspection_resolves_active_authoritative_claims():
     expected = "Basic " + base64.b64encode(b"ragsec-client:client-secret").decode()
     assert opener.request.get_header("Authorization") == expected
     assert b"token=access-token" in opener.request.data
+    assert b"token_type_hint=access_token" in opener.request.data
 
 
 def test_oauth_introspection_rejects_inactive_tokens():
@@ -76,3 +77,35 @@ def test_oauth_introspection_rejects_missing_authoritative_claims():
     )
     with pytest.raises(ValueError, match="tenant_id"):
         provider.authenticate("access-token")
+
+
+def test_oauth_introspection_opener_refuses_redirects():
+    import urllib.request
+    from adapters.identity import _NoRedirect
+
+    handler = _NoRedirect()
+    request = urllib.request.Request("https://identity.example.test/introspect")
+    assert handler.redirect_request(
+        request, None, 302, "Found", {},
+        "https://attacker.example.test/collect"
+    ) is None
+
+
+def test_oauth_introspection_http_error_fails_closed():
+    import io
+    import urllib.error
+
+    class RedirectingOpener:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(
+                request.full_url, 302, "Found",
+                {"Location": "https://attacker.example.test/collect"},
+                io.BytesIO(b""),
+            )
+
+    provider = OAuth2IntrospectionProvider(
+        "https://identity.example.test/introspect",
+        "ragsec-client", "client-secret", opener=RedirectingOpener(),
+    )
+    with pytest.raises(RuntimeError, match="HTTP 302"):
+        provider.authenticate("sensitive-access-token")
