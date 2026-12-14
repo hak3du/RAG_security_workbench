@@ -1,41 +1,45 @@
-# Run from the repository root: .\scripts\verify-release.ps1
+# Single-command release pipeline. Run: .\scripts\verify-release.ps1
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
+
+if (-not (Test-Path ".venv\Scripts\python.exe")) {
+    Write-Host "Creating project virtual environment..." -ForegroundColor Cyan
+    py -3 -m venv .venv
+    if ($LASTEXITCODE -ne 0) { throw "Virtual environment creation failed." }
+}
 $python = Join-Path (Get-Location) ".venv\Scripts\python.exe"
 
-if (-not (Test-Path $python)) {
-    throw "Project virtual environment not found. Create it once with: py -3.12 -m venv .venv"
-}
-
-Write-Host ""
-Write-Host "=== RAG SECURITY WORKBENCH: RELEASE VALIDATION ===" -ForegroundColor Cyan
-Write-Host "Python: $(& $python --version)"
-Write-Host "Commit: $(git rev-parse --short HEAD)"
-
-$steps = @(
-    @{ Name = "Python compilation"; Args = @("-m", "compileall", "-q", "app", "adapters", "tests", "scripts") },
-    @{ Name = "Automated test suite"; Args = @("-m", "pytest", "-q") },
-    @{ Name = "Attack-to-fix demonstration"; Args = @("scripts/demo_attack_to_fix.py") }
-)
-
-foreach ($step in $steps) {
+function Invoke-Gate([string]$Name, [string[]]$Arguments) {
     Write-Host ""
-    Write-Host "=== $($step.Name) ===" -ForegroundColor Yellow
-    $pythonArgs = $step.Args
-    & $python @pythonArgs
+    Write-Host "=== $Name ===" -ForegroundColor Yellow
+    & $python @Arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "$($step.Name) FAILED (exit $LASTEXITCODE). See output above; later stages were not run."
+        throw "$Name FAILED (exit $LASTEXITCODE). Pipeline stopped; see output above."
     }
-    Write-Host "$($step.Name): PASS" -ForegroundColor Green
+    Write-Host "$Name : PASS" -ForegroundColor Green
 }
 
 Write-Host ""
-Write-Host "=== DEMO EVIDENCE ===" -ForegroundColor Cyan
-$evidence = Join-Path (Get-Location) "reports\demo"
-if (Test-Path $evidence) {
-    Get-ChildItem $evidence -Recurse -File | Select-Object FullName, Length
-} else {
-    Write-Warning "No demo evidence directory was generated."
+Write-Host "=== RAG SECURITY WORKBENCH RELEASE PIPELINE ===" -ForegroundColor Cyan
+Write-Host "Commit: $(git rev-parse --short HEAD)"
+Write-Host "Runtime: $(& $python --version)"
+
+Invoke-Gate "Install / synchronize project dependencies" @("-m", "pip", "install", "-e", ".[test]", "-r", "requirements-dev.txt")
+Invoke-Gate "Python compilation" @("-m", "compileall", "-q", "app", "adapters", "tests", "scripts")
+Invoke-Gate "Complete automated regression suite" @("-m", "pytest", "-q")
+Invoke-Gate "Nine-case hardened HTTP assessment and severity gate" @("scripts/ci_reference_assessment.py")
+Invoke-Gate "Vulnerable-to-hardened attack-to-fix demonstration" @("scripts/demo_attack_to_fix.py")
+Invoke-Gate "Static application security testing (Bandit)" @("-m", "bandit", "-q", "-r", "app", "adapters")
+Invoke-Gate "Dependency vulnerability audit (pip-audit)" @("-m", "pip_audit", "-r", "requirements-dev.txt")
+
+Write-Host ""
+Write-Host "=== GENERATED ASSESSMENT EVIDENCE ===" -ForegroundColor Cyan
+foreach ($folder in @("reports\ci", "reports\demo")) {
+    if (Test-Path $folder) {
+        Write-Host ""
+        Write-Host $folder
+        Get-ChildItem $folder -Recurse -File | Select-Object FullName, Length
+    }
 }
 Write-Host ""
-Write-Host "RELEASE VALIDATION: PASS" -ForegroundColor Green
+Write-Host "RELEASE PIPELINE: ALL GATES PASSED" -ForegroundColor Green
