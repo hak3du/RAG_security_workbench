@@ -1,7 +1,7 @@
 # Public release evidence ledger
 
 **Project:** RAG Security Workbench  
-**Release candidate:** `3dd92f4`  
+**Release candidate:** `e8b3d0f` (current branch head at publication)  
 **Branch:** `operation-offer/release-1-assessment-demo`  
 **Recorded:** 2026-12-14  
 **Validation environment:** Windows PowerShell, Python 3.13.7
@@ -30,12 +30,13 @@ These results apply to the repository's fictional fixtures and loopback referenc
 ## Hosted GitHub Actions — unresolved
 
 - Workflow: **RAG Security Regression Gate**
-- Run: [49289812745](https://github.com/hak3du/RAG_security_workbench/actions/runs/49289812745)
-- Commit: `3dd92f4`
-- Reported conclusion: **failure**
-- GitHub job response contained no executed step records; a follow-up step query returned an empty list.
+- Earlier run: [49289812745](https://github.com/hak3du/RAG_security_workbench/actions/runs/49289812745) — failure.
+- Latest inspected push run: [49291812880](https://github.com/hak3du/RAG_security_workbench/actions/runs/49291812880) — failure.
+- Latest inspected pull-request run: [49291822308](https://github.com/hak3du/RAG_security_workbench/actions/runs/49291822308) — failure.
+- Both latest jobs returned a completed failure with `steps: null`; the step endpoint returned an empty list, and the job-log endpoint returned `BlobNotFound`.
+- These runs were for commit `b59988a`. Later changes at the current branch head `e8b3d0f` correct documentation command examples and align the Unix bootstrap's explicit severity gate. No successful hosted run is available for the current head.
 
-The available run metadata does not establish the root cause. No hosted test, SAST, dependency-audit, or evidence-artifact result is claimed for this run. The hosted workflow must complete with inspectable step results before the hosted CI gate can be marked green.
+The available run metadata does not establish the root cause. It does not show that Python tests, Bandit, pip-audit, or any workflow step actually ran. No hosted test, SAST, dependency-audit, or evidence-artifact result is claimed. The hosted workflow must complete with inspectable step results before the hosted CI gate can be marked green.
 
 ## Generated evidence
 
@@ -46,7 +47,7 @@ A successful local run writes detailed machine-readable and reviewer-readable ou
 - `reports/demo/hardened/` — post-remediation results and evidence.
 - `reports/demo/attack-to-fix-summary.md` and `reports/demo/attack-to-fix-summary.json` — consolidated before/after comparison.
 
-The GitHub Actions workflow is configured to upload these directories as a run artifact, including on failure. The referenced hosted run did not expose executed steps, so no hosted artifact is claimed. Before publishing raw reports from a local run, inspect them for secrets, environment-specific paths, personal data, and sensitive query/source metadata.
+The GitHub Actions workflow is configured to upload these directories as a run artifact, including on failure. The referenced hosted runs did not expose executed steps, so no hosted artifact is claimed. Before publishing raw reports from a local run, inspect them for secrets, environment-specific paths, personal data, and sensitive query/source metadata.
 
 ## Reproduction
 
